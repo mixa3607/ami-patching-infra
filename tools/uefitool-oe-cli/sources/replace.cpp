@@ -32,13 +32,21 @@ static bool matchingSubtype(const std::string &actual, const std::string &select
     return normalizedSelected == "ui" && normalizedActual == "user interface";
 }
 
-static std::string temporaryPath(const std::string &outputPath)
+static void writeAtomically(const QString &outputPath, const QByteArray &data)
 {
-    const QFileInfo output(QString::fromStdString(outputPath));
-    QTemporaryFile file(output.absolutePath() + "/.uefitool-oe-cli-XXXXXX");
-    if (!file.open()) throw std::runtime_error("cannot create temporary output beside: " + outputPath);
-    file.setAutoRemove(false);
-    return file.fileName().toStdString();
+    const QFileInfo output(outputPath);
+    QTemporaryFile temp(output.absolutePath() + "/.uefitool-oe-cli-XXXXXX");
+    if (!temp.open()) throw std::runtime_error("cannot create temporary output beside: " + outputPath.toStdString());
+    if (temp.write(data) != data.size() || !temp.flush()) {
+        throw std::runtime_error("cannot write temporary output");
+    }
+    const QString tempPath = temp.fileName();
+    temp.setAutoRemove(false);
+    temp.close();
+    if (!QFile::rename(tempPath, output.absoluteFilePath())) {
+        QFile::remove(tempPath);
+        throw std::runtime_error("cannot move completed output to: " + outputPath.toStdString());
+    }
 }
 
 static std::string resultDescription(UINT8 result)
@@ -211,15 +219,5 @@ void applyOperations(const std::string &imagePath, const std::vector<Operation> 
     result = engine.reconstructImageFile(reconstructed);
     if (result != ERR_SUCCESS) throw std::runtime_error("cannot reconstruct output: " + resultDescription(result));
 
-    const std::string temporary = temporaryPath(output.absoluteFilePath().toStdString());
-    QFile destination(QString::fromStdString(temporary));
-    if (!destination.open(QFile::WriteOnly) || destination.write(reconstructed) != reconstructed.size()) {
-        QFile::remove(QString::fromStdString(temporary));
-        throw std::runtime_error("cannot write temporary output");
-    }
-    destination.close();
-    if (!QFile::rename(QString::fromStdString(temporary), output.absoluteFilePath())) {
-        QFile::remove(QString::fromStdString(temporary));
-        throw std::runtime_error("cannot move completed output to: " + outputPath);
-    }
+    writeAtomically(output.absoluteFilePath(), reconstructed);
 }
