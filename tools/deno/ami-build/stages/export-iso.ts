@@ -1,8 +1,8 @@
-import type { Stage } from '../pipeline.ts';
+import type { Stage } from '@imb760/lib';
 import { IsoExporter } from '../tools/iso-exporter.ts';
 import type { BuildContext } from '../types.ts';
 
-export class ExportIsoStage implements Stage {
+export class ExportIsoStage implements Stage<BuildContext> {
   readonly name = 'export-iso';
   readonly dependencies = ['export-bin'] as const;
 

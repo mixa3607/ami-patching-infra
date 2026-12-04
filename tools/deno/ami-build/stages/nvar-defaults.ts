@@ -1,5 +1,5 @@
-import { join } from 'node:path';
-import type { Stage } from '../pipeline.ts';
+import { join } from '@std/path';
+import type { Stage } from '@imb760/lib';
 import { resolveProfilePath } from '../profile.ts';
 import { IfrExtractor } from '../tools/ifr-extractor.ts';
 import { type NvarPatch, NvarTool } from '../tools/nvar.ts';
@@ -14,7 +14,7 @@ interface PatchJob {
   store: BuildContext['profile']['nvarDefaults']['stores'][number];
 }
 
-export class NvarDefaultsStage implements Stage {
+export class NvarDefaultsStage implements Stage<BuildContext> {
   readonly name = 'nvar-defaults';
   readonly dependencies = ['logos'] as const;
 

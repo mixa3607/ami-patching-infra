@@ -1,0 +1,4 @@
+{
+  "name": "@imb760/lib",
+  "exports": "./mod.ts"
+}

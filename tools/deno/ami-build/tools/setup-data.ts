@@ -1,8 +1,7 @@
-import { join } from 'node:path';
+import { join } from '@std/path';
+import { requireFile, runUefiModTools } from '@imb760/lib';
 import { z } from 'zod';
 import type { BuildContext } from '../types.ts';
-import { requireFile } from './command.ts';
-import { UefiModTool } from './uefi-mod-tools.ts';
 
 const patchSchema = z.object({
   version: z.number().int(),
@@ -16,10 +15,8 @@ export interface SetupDataPatch {
   patch: string;
 }
 
-export class SetupDataTool extends UefiModTool {
-  constructor(context: BuildContext) {
-    super(context);
-  }
+export class SetupDataTool {
+  constructor(private readonly context: BuildContext) {}
 
   async hasChanges(patch: string): Promise<boolean> {
     await requireFile(patch, 'SetupData patch');
@@ -39,7 +36,7 @@ export class SetupDataTool extends UefiModTool {
     for (const [index, patch] of patches.entries()) {
       const map = join(workDir, `${index + 1}-${patch.form}-map.json`);
       const output = join(workDir, `${index + 1}-setup-data.bin`);
-      await this.invoke([
+      await runUefiModTools(this.context.repoRoot, [
         'uefi',
         'setup-data',
         'map-ifr',
@@ -50,7 +47,7 @@ export class SetupDataTool extends UefiModTool {
         '--output',
         map,
       ]);
-      await this.invoke([
+      await runUefiModTools(this.context.repoRoot, [
         'uefi',
         'setup-data',
         'apply-patch',

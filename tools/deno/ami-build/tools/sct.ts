@@ -1,8 +1,7 @@
-import { dirname } from 'node:path';
+import { dirname } from '@std/path';
+import { requireFile, runUefiModTools } from '@imb760/lib';
 import { z } from 'zod';
 import type { BuildContext } from '../types.ts';
-import { requireFile } from './command.ts';
-import { UefiModTool } from './uefi-mod-tools.ts';
 
 const operationSchema = z.object({ apply: z.boolean() }).passthrough();
 const patchSchema = z.object({
@@ -13,10 +12,8 @@ const patchSchema = z.object({
   oneOfOptionDefaultPatches: z.array(operationSchema).default([]),
 }).passthrough();
 
-export class SctTool extends UefiModTool {
-  constructor(context: BuildContext) {
-    super(context);
-  }
+export class SctTool {
+  constructor(private readonly context: BuildContext) {}
 
   async hasChanges(patch: string): Promise<boolean> {
     await requireFile(patch, 'SCT patch');
@@ -30,7 +27,7 @@ export class SctTool extends UefiModTool {
 
   async applyPatch(input: string, ifr: string, patch: string, output: string): Promise<void> {
     await Deno.mkdir(dirname(output), { recursive: true });
-    await this.invoke([
+    await runUefiModTools(this.context.repoRoot, [
       'uefi',
       'sct',
       'apply-patch',

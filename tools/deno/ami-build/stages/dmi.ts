@@ -1,11 +1,11 @@
-import { join } from 'node:path';
-import type { Stage } from '../pipeline.ts';
+import { join } from '@std/path';
+import type { Stage } from '@imb760/lib';
 import { SmbiosTool } from '../tools/smbios.ts';
 import { UefiToolNe } from '../tools/uefitool-ne.ts';
 import { UefiToolOe } from '../tools/uefitool-oe.ts';
 import type { BuildContext } from '../types.ts';
 
-export class DmiStage implements Stage {
+export class DmiStage implements Stage<BuildContext> {
   readonly name = 'dmi';
   readonly dependencies = ['prepare'] as const;
 

@@ -1,5 +1,5 @@
-import { dirname } from 'node:path';
-import { requireFile, run } from './command.ts';
+import { dirname } from '@std/path';
+import { requireFile, run } from '@imb760/lib';
 
 export type ImageAnchor =
   | 'topLeft'

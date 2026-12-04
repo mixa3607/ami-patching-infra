@@ -1,8 +1,7 @@
-import { basename, join } from 'node:path';
+import { basename, join } from '@std/path';
+import { requireFile, runUefiModTools } from '@imb760/lib';
 import { z } from 'zod';
 import type { BuildContext } from '../types.ts';
-import { requireFile } from './command.ts';
-import { UefiModTool } from './uefi-mod-tools.ts';
 
 const patchSchema = z.object({
   version: z.number().int(),
@@ -16,10 +15,8 @@ export interface NvarPatch {
   patch: string;
 }
 
-export class NvarTool extends UefiModTool {
-  constructor(context: BuildContext) {
-    super(context);
-  }
+export class NvarTool {
+  constructor(private readonly context: BuildContext) {}
 
   async hasChanges(patch: string): Promise<boolean> {
     await requireFile(patch, 'NVAR patch');
@@ -36,13 +33,13 @@ export class NvarTool extends UefiModTool {
     await Deno.mkdir(workDir, { recursive: true });
 
     const nvarMap = join(workDir, 'nvar-map.json');
-    await this.invoke(['uefi', 'nvar', 'map', '--input', input, '--output', nvarMap]);
+    await runUefiModTools(this.context.repoRoot, ['uefi', 'nvar', 'map', '--input', input, '--output', nvarMap]);
 
     let current = input;
     for (const [index, patch] of patches.entries()) {
       const storeMap = join(workDir, `${patch.form}-store-map.json`);
       const output = join(workDir, `${index + 1}-${basename(input)}`);
-      await this.invoke([
+      await runUefiModTools(this.context.repoRoot, [
         'uefi',
         'nvar',
         'map-ifr-stores',
@@ -53,7 +50,7 @@ export class NvarTool extends UefiModTool {
         '--output',
         storeMap,
       ]);
-      await this.invoke([
+      await runUefiModTools(this.context.repoRoot, [
         'uefi',
         'nvar',
         'apply-patch',

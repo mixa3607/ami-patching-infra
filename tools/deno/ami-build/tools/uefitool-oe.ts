@@ -1,7 +1,7 @@
+import { basename, dirname, join, resolve } from '@std/path';
 import { stringify } from '@std/yaml';
-import { basename, dirname, join, resolve } from 'node:path';
+import { requireFile, run } from '@imb760/lib';
 import type { BuildContext } from '../types.ts';
-import { requireFile, run } from './command.ts';
 import type { UefiPath } from './uefi-path.ts';
 
 export interface FirmwareReplacement {

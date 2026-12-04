@@ -1,12 +1,11 @@
-import { join, resolve } from 'node:path';
-import type { Stage } from '../pipeline.ts';
-import { requireFile } from '../tools/command.ts';
+import { join, resolve } from '@std/path';
+import { requireFile, type Stage } from '@imb760/lib';
 import { MicrocodeTool } from '../tools/microcode.ts';
 import { UefiToolNe } from '../tools/uefitool-ne.ts';
 import { UefiToolOe } from '../tools/uefitool-oe.ts';
 import type { BuildContext } from '../types.ts';
 
-export class McodesStage implements Stage {
+export class McodesStage implements Stage<BuildContext> {
   readonly name = 'mcodes';
   readonly dependencies = ['nvram-erase'] as const;
 

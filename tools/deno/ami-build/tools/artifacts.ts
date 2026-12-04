@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto';
-import { join } from 'node:path';
+import { join } from '@std/path';
+import { sha256File } from '@imb760/lib';
 import type { BuildContext } from '../types.ts';
 
 export class ArtifactPublisher {
@@ -12,7 +12,7 @@ export class ArtifactPublisher {
   }
 
   async record(name: string, artifact: string): Promise<void> {
-    this.context.completed.push({ name, rom: artifact, sha256: await sha256(artifact) });
+    this.context.completed.push({ name, rom: artifact, sha256: await sha256File(artifact) });
     await this.#writeManifest();
   }
 
@@ -31,20 +31,4 @@ export class ArtifactPublisher {
       `${JSON.stringify(manifest, null, 2)}\n`,
     );
   }
-}
-
-export async function sha256(path: string): Promise<string> {
-  const hash = createHash('sha256');
-  const file = await Deno.open(path, { read: true });
-  try {
-    const buffer = new Uint8Array(1024 * 1024);
-    while (true) {
-      const size = await file.read(buffer);
-      if (size === null) break;
-      hash.update(buffer.subarray(0, size));
-    }
-  } finally {
-    file.close();
-  }
-  return hash.digest('hex');
 }

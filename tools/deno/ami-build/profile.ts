@@ -1,5 +1,5 @@
+import { resolve } from '@std/path';
 import { parse } from '@std/yaml';
-import { resolve } from 'node:path';
 import { z } from 'zod';
 import { uefiPathSchema } from './tools/uefi-path.ts';
 

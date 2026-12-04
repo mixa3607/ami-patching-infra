@@ -1,6 +1,6 @@
-import { join } from 'node:path';
+import { join } from '@std/path';
+import { requireFile, run } from '@imb760/lib';
 import type { BuildContext } from '../types.ts';
-import { requireFile, run } from './command.ts';
 
 export class IfrExtractor {
   readonly #executable: string;

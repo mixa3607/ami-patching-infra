@@ -1,7 +1,7 @@
-import { basename, dirname, extname, isAbsolute, join, relative, sep } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, SEPARATOR as sep } from '@std/path';
+import { requireFile, run } from '@imb760/lib';
 import type { BuildContext } from '../types.ts';
 import { ArtifactPublisher } from './artifacts.ts';
-import { requireFile, run } from './command.ts';
 
 const reproducibleIsoDate = '1970010100000000';
 

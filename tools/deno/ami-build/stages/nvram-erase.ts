@@ -1,9 +1,9 @@
-import { join } from 'node:path';
-import type { Stage } from '../pipeline.ts';
+import { join } from '@std/path';
+import type { Stage } from '@imb760/lib';
 import { NvramEraser } from '../tools/nvram-eraser.ts';
 import type { BuildContext } from '../types.ts';
 
-export class NvramEraseStage implements Stage {
+export class NvramEraseStage implements Stage<BuildContext> {
   readonly name = 'nvram-erase';
   readonly dependencies = ['sct'] as const;
 

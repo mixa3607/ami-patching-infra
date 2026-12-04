@@ -1,5 +1,6 @@
 {
   "workspace": [
+    "./lib",
     "./ami-build"
   ],
   "imports": {
@@ -11,8 +12,8 @@
   },
   "tasks": {
     "ami:build": "deno run --allow-read --allow-write --allow-run --allow-env=REPO_GIT_REF ami-build/build.ts",
-    "check": "deno check ami-build/build.ts ami-build/pipeline_test.ts",
-    "test": "deno test ami-build/pipeline_test.ts",
+    "check": "deno check lib/mod.ts lib/pipeline_test.ts ami-build/build.ts",
+    "test": "deno test lib/pipeline_test.ts",
     "lint": "deno lint",
     "fmt:check": "deno fmt --check"
   },

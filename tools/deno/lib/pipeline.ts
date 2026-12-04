@@ -1,13 +1,14 @@
-import type { BuildContext } from './types.ts';
-
-export interface Stage {
+export interface Stage<TContext, TResult = string> {
   readonly name: string;
   readonly dependencies: readonly string[];
-  run(context: BuildContext): Promise<string>;
+  run(context: TContext): Promise<TResult>;
 }
 
-export function buildPlan(stages: readonly Stage[], requested: readonly string[]): Stage[] {
-  const byName = new Map<string, Stage>();
+export function buildPlan<TContext, TResult = string>(
+  stages: readonly Stage<TContext, TResult>[],
+  requested: readonly string[],
+): Stage<TContext, TResult>[] {
+  const byName = new Map<string, Stage<TContext, TResult>>();
   for (const stage of stages) {
     if (byName.has(stage.name)) throw new Error(`Duplicate stage: ${stage.name}`);
     byName.set(stage.name, stage);
@@ -15,7 +16,7 @@ export function buildPlan(stages: readonly Stage[], requested: readonly string[]
 
   const selected = new Set<string>();
   const visiting: string[] = [];
-  const plan: Stage[] = [];
+  const plan: Stage<TContext, TResult>[] = [];
 
   function include(name: string): void {
     const stage = byName.get(name);

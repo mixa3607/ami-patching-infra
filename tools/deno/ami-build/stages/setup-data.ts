@@ -1,5 +1,5 @@
-import { join } from 'node:path';
-import type { Stage } from '../pipeline.ts';
+import { join } from '@std/path';
+import type { Stage } from '@imb760/lib';
 import { resolveProfilePath } from '../profile.ts';
 import { IfrExtractor } from '../tools/ifr-extractor.ts';
 import { type SetupDataPatch, SetupDataTool } from '../tools/setup-data.ts';
@@ -13,7 +13,7 @@ interface PatchJob {
   patch: string;
 }
 
-export class SetupDataStage implements Stage {
+export class SetupDataStage implements Stage<BuildContext> {
   readonly name = 'setup-data';
   readonly dependencies = ['nvar-defaults'] as const;
 

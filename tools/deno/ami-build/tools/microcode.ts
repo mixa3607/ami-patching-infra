@@ -1,8 +1,7 @@
-import { join } from 'node:path';
+import { join } from '@std/path';
+import { requireFile, runUefiModTools } from '@imb760/lib';
 import { z } from 'zod';
 import type { BuildContext } from '../types.ts';
-import { requireFile } from './command.ts';
-import { UefiModTool } from './uefi-mod-tools.ts';
 
 const fitMapSchema = z.object({
   entries: z.array(
@@ -18,10 +17,8 @@ export interface PatchedMicrocodeArtifacts {
   fit: string;
 }
 
-export class MicrocodeTool extends UefiModTool {
-  constructor(context: BuildContext) {
-    super(context);
-  }
+export class MicrocodeTool {
+  constructor(private readonly context: BuildContext) {}
 
   async patch(
     containerInput: string,
@@ -61,7 +58,7 @@ export class MicrocodeTool extends UefiModTool {
     }
     await Deno.writeFile(containerOutput, container);
 
-    await this.invoke(['uefi', 'fit', 'map', '--input', fitInput, '--output', fitMap]);
+    await runUefiModTools(this.context.repoRoot, ['uefi', 'fit', 'map', '--input', fitInput, '--output', fitMap]);
     const map = fitMapSchema.parse(JSON.parse(await Deno.readTextFile(fitMap)));
     const oldMicrocodes = map.entries.filter((entry) => entry.entry.type === 'MicrocodeUpdateEntry');
     const slots = [
@@ -96,7 +93,7 @@ export class MicrocodeTool extends UefiModTool {
       fitPatch,
       `${JSON.stringify({ version: 1, type: 'FIT-Patch', operations }, null, 2)}\n`,
     );
-    await this.invoke([
+    await runUefiModTools(this.context.repoRoot, [
       'uefi',
       'fit',
       'apply-patch',

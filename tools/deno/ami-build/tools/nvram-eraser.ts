@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { join } from '@std/path';
 import type { BuildContext } from '../types.ts';
 import { UefiToolNe } from './uefitool-ne.ts';
 

@@ -1,9 +1,8 @@
-import { join } from 'node:path';
-import type { Stage } from '../pipeline.ts';
-import { requireFile } from '../tools/command.ts';
+import { join } from '@std/path';
+import { requireFile, type Stage } from '@imb760/lib';
 import type { BuildContext } from '../types.ts';
 
-export class PrepareStage implements Stage {
+export class PrepareStage implements Stage<BuildContext> {
   readonly name = 'prepare';
   readonly dependencies = [] as const;
 

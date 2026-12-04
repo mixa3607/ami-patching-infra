@@ -1,5 +1,5 @@
+import { runUefiModTools } from '@imb760/lib';
 import type { BuildContext } from '../types.ts';
-import { UefiModTool } from './uefi-mod-tools.ts';
 
 export interface BiosInformation {
   vendor: string;
@@ -12,10 +12,8 @@ interface SmbiosStructure {
   structureType?: unknown;
 }
 
-export class SmbiosTool extends UefiModTool {
-  constructor(context: BuildContext) {
-    super(context);
-  }
+export class SmbiosTool {
+  constructor(private readonly context: BuildContext) {}
 
   async tableToJson(input: string, output: string): Promise<void> {
     await this.#execute(['table2json', '--input', input, '--output', output]);
@@ -62,7 +60,7 @@ export class SmbiosTool extends UefiModTool {
   }
 
   async #execute(args: string[]): Promise<void> {
-    await this.invoke(['smbios', ...args]);
+    await runUefiModTools(this.context.repoRoot, ['smbios', ...args]);
   }
 
   async #biosHandle(table: string): Promise<string> {

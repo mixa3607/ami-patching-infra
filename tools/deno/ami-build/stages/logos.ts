@@ -1,10 +1,10 @@
-import { join, resolve } from 'node:path';
-import type { Stage } from '../pipeline.ts';
+import { join, resolve } from '@std/path';
+import type { Stage } from '@imb760/lib';
 import { ImageMagick } from '../tools/imagemagick.ts';
 import { type FirmwareReplacement, UefiToolOe } from '../tools/uefitool-oe.ts';
 import type { BuildContext } from '../types.ts';
 
-export class LogosStage implements Stage {
+export class LogosStage implements Stage<BuildContext> {
   readonly name = 'logos';
   readonly dependencies = ['dmi'] as const;
 

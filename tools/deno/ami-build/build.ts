@@ -1,9 +1,8 @@
 #!/usr/bin/env -S deno run --allow-read --allow-write --allow-run --allow-env=REPO_GIT_REF
 
-import { parseArgs } from 'node:util';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { buildPlan, type Stage } from './pipeline.ts';
+import { parseArgs } from '@std/cli/parse-args';
+import { dirname, fromFileUrl, resolve } from '@std/path';
+import { buildPlan, gitVersion, sha256File, type Stage } from '@imb760/lib';
 import { loadProfile } from './profile.ts';
 import { BridgeStage } from './stages/bridge.ts';
 import { DmiStage } from './stages/dmi.ts';
@@ -16,13 +15,13 @@ import { NvramEraseStage } from './stages/nvram-erase.ts';
 import { PrepareStage } from './stages/prepare.ts';
 import { SctStage } from './stages/sct.ts';
 import { SetupDataStage } from './stages/setup-data.ts';
-import { sha256 } from './tools/artifacts.ts';
+import { VerifyStage } from './stages/verify.ts';
 import type { BuildContext } from './types.ts';
 
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+const repoRoot = resolve(dirname(fromFileUrl(import.meta.url)), '../../..');
 const amiDir = resolve(repoRoot, 'firmware/ami-bios');
 
-const stages: readonly Stage[] = [
+const stages: readonly Stage<BuildContext>[] = [
   new PrepareStage(),
   new DmiStage(),
   new LogosStage(),
@@ -32,6 +31,7 @@ const stages: readonly Stage[] = [
   new NvramEraseStage(),
   new McodesStage(),
   new BridgeStage(),
+  new VerifyStage(),
   new ExportBinStage(),
   new ExportIsoStage(),
 ];
@@ -50,51 +50,27 @@ Options:
   --help                Show this help`;
 }
 
-async function gitVersion(): Promise<string> {
-  if (Deno.env.get('REPO_GIT_REF')) return Deno.env.get('REPO_GIT_REF')!;
-
-  const tags = await new Deno.Command('git', {
-    args: ['tag', '--points-at', 'HEAD'],
-    cwd: repoRoot,
-    stdout: 'piped',
-  }).output();
-  const tag = new TextDecoder().decode(tags.stdout).split('\n')[0].replaceAll('+', '');
-  if (tag) return tag;
-
-  const commit = await new Deno.Command('git', {
-    args: ['rev-parse', '--short', 'HEAD'],
-    cwd: repoRoot,
-    stdout: 'piped',
-  }).output();
-  if (!commit.success) throw new Error('Unable to determine the Git version');
-  return new TextDecoder().decode(commit.stdout).trim();
-}
-
 async function main(): Promise<void> {
-  const { values } = parseArgs({
-    args: Deno.args,
-    options: {
-      'build-dir': { type: 'string' },
-      help: { type: 'boolean', default: false },
-      input: { type: 'string' },
-      profile: { type: 'string' },
-      stages: { type: 'string', default: 'export-iso' },
-      version: { type: 'string' },
+  const args = parseArgs(Deno.args, {
+    string: ['build-dir', 'input', 'profile', 'stages', 'version'],
+    boolean: ['help'],
+    default: { stages: 'export-iso', help: false },
+    unknown(arg: string) {
+      throw new Error(`Unknown argument: ${arg}`);
     },
-    strict: true,
   });
-  if (values.help) {
+  if (args.help) {
     console.log(usage());
     return;
   }
 
-  const profilePath = resolve(values.profile ?? resolve(amiDir, 'profile.yaml'));
+  const profilePath = resolve(args.profile ?? resolve(amiDir, 'profile.yaml'));
   const profile = await loadProfile(profilePath);
-  const version = values.version ?? await gitVersion();
-  const buildDir = resolve(values['build-dir'] ?? resolve(amiDir, 'build', version));
+  const version = args.version ?? await gitVersion(repoRoot);
+  const buildDir = resolve(args['build-dir'] ?? resolve(amiDir, 'build', version));
   const boardDir = resolve(amiDir, profile.boardRoot);
-  const inputRom = resolve(values.input ?? resolve(repoRoot, profile.baseRom));
-  const requested = values.stages.split(',').filter(Boolean);
+  const inputRom = resolve(args.input ?? resolve(repoRoot, profile.baseRom));
+  const requested = args.stages.split(',').filter(Boolean);
   const plan = buildPlan(stages, requested);
   const context: BuildContext = {
     amiDir,
@@ -112,11 +88,11 @@ async function main(): Promise<void> {
   for (const stage of plan) {
     const completedCount = context.completed.length;
     context.currentRom = await stage.run(context);
-    if (context.completed.length === completedCount) {
+    if (stage.name !== 'verify' && context.completed.length === completedCount) {
       context.completed.push({
         name: stage.name,
         rom: context.currentRom,
-        sha256: await sha256(context.currentRom),
+        sha256: await sha256File(context.currentRom),
       });
     }
   }

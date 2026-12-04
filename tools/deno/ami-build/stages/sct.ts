@@ -1,5 +1,5 @@
-import { join } from 'node:path';
-import type { Stage } from '../pipeline.ts';
+import { join } from '@std/path';
+import type { Stage } from '@imb760/lib';
 import { resolveProfilePath } from '../profile.ts';
 import { IfrExtractor } from '../tools/ifr-extractor.ts';
 import { SctTool } from '../tools/sct.ts';
@@ -13,7 +13,7 @@ interface PatchJob {
   patch: string;
 }
 
-export class SctStage implements Stage {
+export class SctStage implements Stage<BuildContext> {
   readonly name = 'sct';
   readonly dependencies = ['setup-data'] as const;
 
