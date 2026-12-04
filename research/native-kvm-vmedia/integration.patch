@@ -1,0 +1,543 @@
+diff --git a/MEGARACSP/native-kvm/Makefile b/MEGARACSP/native-kvm/Makefile
+index b9e561d..0994728 100644
+--- a/MEGARACSP/native-kvm/Makefile
++++ b/MEGARACSP/native-kvm/Makefile
+@@ -5,7 +5,7 @@ LDFLAGS ?= -static
+ FIRMWARE_ROOT ?= ../partitions/50_root
+ 
+ BUILD_DIR := build
+-PROGRAMS := ast2500-jpeg-capture iusb-hid-diag ami-kvm-server ami-power-helper native-kvm-loop
++PROGRAMS := ast2500-jpeg-capture iusb-hid-diag ami-kvm-server ami-power-helper vmedia-helper native-kvm-loop
+ BINARIES := $(addprefix $(BUILD_DIR)/,$(PROGRAMS))
+ 
+ .PHONY: all clean check
+@@ -21,8 +21,8 @@ $(BUILD_DIR)/ast2500-jpeg-capture: ast2500-jpeg-capture.c ami_abi.h | $(BUILD_DI
+ $(BUILD_DIR)/iusb-hid-diag: iusb-hid-diag.c ami_abi.h | $(BUILD_DIR)
+ 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ iusb-hid-diag.c
+ 
+-$(BUILD_DIR)/ami-kvm-server: ami-kvm-server.c ami_abi.h | $(BUILD_DIR)
+-	$(CC) $(CFLAGS) -pthread $(LDFLAGS) -o $@ ami-kvm-server.c
++$(BUILD_DIR)/ami-kvm-server: ami-kvm-server.c ami_abi.h http_response.c http_response.h vmedia_http.c vmedia_http.h | $(BUILD_DIR)
++	$(CC) $(CFLAGS) -pthread $(LDFLAGS) -o $@ ami-kvm-server.c http_response.c vmedia_http.c
+ 
+ $(BUILD_DIR)/native-kvm-loop: native-kvm-loop.c native-kvm-loop-start.S | $(BUILD_DIR)
+ 	$(CC) $(CFLAGS) -ffreestanding -fno-builtin -fno-stack-protector -fno-unwind-tables \
+@@ -37,6 +37,14 @@ $(BUILD_DIR)/ami-power-helper: ami-power-helper.c ami-power-helper-start.S | $(B
+ 		-L$(FIRMWARE_ROOT)/usr/local/lib \
+ 		$(BUILD_DIR)/ami-power-helper-start.o $(BUILD_DIR)/ami-power-helper.o -l:libipmi.so.3.53.0
+ 
++$(BUILD_DIR)/vmedia-helper: vmedia_helper.c vmedia_helper_start.S | $(BUILD_DIR)
++	$(CC) $(CFLAGS) -fno-stack-protector -fno-builtin -fPIC -c -o $(BUILD_DIR)/vmedia-helper.o vmedia_helper.c
++	$(CC) -fPIC -c -o $(BUILD_DIR)/vmedia-helper-start.o vmedia_helper_start.S
++	$(CROSS_COMPILE)ld -o $@ -e _start --export-dynamic -dynamic-linker /lib/ld-linux.so.3 \
++		--allow-shlib-undefined -rpath /usr/local/lib:/usr/lib:/lib \
++		-L$(FIRMWARE_ROOT)/usr/local/lib \
++		$(BUILD_DIR)/vmedia-helper-start.o $(BUILD_DIR)/vmedia-helper.o -l:libvmedia.so.2.17.0 -lc
++
+ check: all
+ 	file $(BINARIES)
+ 	sh -n run-ami-kvm-with-videocap.sh
+diff --git a/MEGARACSP/native-kvm/README.md b/MEGARACSP/native-kvm/README.md
+index d45cb11..cc52601 100644
+--- a/MEGARACSP/native-kvm/README.md
++++ b/MEGARACSP/native-kvm/README.md
+@@ -85,6 +85,75 @@ ignored, preventing duplicate iUSB reports from browser autorepeat.
+ Native KVM is currently deployed without a power helper. noVNC provides video and
+ keyboard/mouse only; it does not expose host power controls.
+ 
++### Remote Media API
++
++The bundle includes a native Remote Media control API. It does not use the AMI
++Web IFC. The static KVM server authenticates the request, then invokes the
++bundle-local `vmedia-helper`, which calls the firmware's `libvmedia.so` ABI.
++The helper is intentionally dynamic because that ABI is firmware-specific;
++the server itself remains static.
++
++The native-KVM firmware image enables Remote Media during provisioning. It is
++not exposed as a runtime API action because changing it reconfigures the virtual
++USB topology. A valid runtime license is still required. The BMC must be able
++to reach the NFS or CIFS server.
++
++All endpoints require the same HTTP Basic authentication as noVNC. Only one
++operation runs at a time. Mount requests are asynchronous: use the status
++endpoint to observe `start`, `success`, and `error` after a `202` response.
++
++```text
++GET  /api/v1/vmedia/remote
++POST /api/v1/vmedia/remote/cd/mount
++POST /api/v1/vmedia/remote/floppy/mount
++POST /api/v1/vmedia/remote/hd/mount
++POST /api/v1/vmedia/remote/cd/unmount
++POST /api/v1/vmedia/remote/floppy/unmount
++POST /api/v1/vmedia/remote/hd/unmount
++GET  /api/v1/vmedia/remote/hd/images
++POST /api/v1/vmedia/remote/hd/redirect
++POST /api/v1/vmedia/remote/hd/redirect/stop
++```
++
++HDD image redirection is separate from mounting a network share. Discover the
++firmware's available HDD images, then start redirection with that returned
++image index. The helper uses the BMC's loopback HTTP RPC session flow with image
++type `4` and media type `1`; it rejects indexes not in the available image list.
++
++```sh
++curl --user admin:admin http://BMC-IP:8080/api/v1/vmedia/remote/hd/images
++curl --user admin:admin -X POST --data 'image_index=0' \
++  http://BMC-IP:8080/api/v1/vmedia/remote/hd/redirect
++curl --user admin:admin -X POST \
++  http://BMC-IP:8080/api/v1/vmedia/remote/hd/redirect/stop
++```
++
++Use `application/x-www-form-urlencoded` for a mount. NFS uses an absolute
++export path and no credentials:
++
++```sh
++curl --user admin:admin -X POST \
++  --data 'protocol=nfs&server=192.168.1.10&path=/exports/installer' \
++  http://BMC-IP:8080/api/v1/vmedia/remote/cd/mount
++```
++
++CIFS requires `username` and `password`; `domain` is optional:
++
++```sh
++curl --user admin:admin -X POST \
++  --data-urlencode 'protocol=cifs' \
++  --data-urlencode 'server=192.168.1.10' \
++  --data-urlencode 'path=images' \
++  --data-urlencode 'username=media-reader' \
++  --data-urlencode 'password=change-me' \
++  http://BMC-IP:8080/api/v1/vmedia/remote/cd/mount
++```
++
++The API accepts conservative characters only in mount parameters. This avoids
++passing shell-significant text to the legacy AMI mount daemon. It never returns
++the configured server, path, username, domain, or password; these values are
++legacy persistent configuration and must be treated as secrets.
++
+ ### IMB760 power stack
+ 
+ The BMC's stock `IPMIMain` service must remain running. It owns sensor polling,
+diff --git a/MEGARACSP/native-kvm/ami-kvm-server.c b/MEGARACSP/native-kvm/ami-kvm-server.c
+index 24e48ea..93eefe4 100644
+--- a/MEGARACSP/native-kvm/ami-kvm-server.c
++++ b/MEGARACSP/native-kvm/ami-kvm-server.c
+@@ -1,5 +1,7 @@
+ #define _GNU_SOURCE
+ #include "ami_abi.h"
++#include "http_response.h"
++#include "vmedia_http.h"
+ 
+ #include <arpa/inet.h>
+ #include <errno.h>
+@@ -22,6 +24,9 @@
+ #include <time.h>
+ #include <unistd.h>
+ 
++#define send_all http_send_all
++#define send_response http_send_response
++
+ #define HTTP_BUFFER_SIZE 8192
+ #define MAX_CLIENTS 32
+ #define IUSB_BUFFER_SIZE 16384
+@@ -87,6 +92,7 @@ struct server_state {
+ 	const char *jpeg_quality_path;
+ 	unsigned jpeg_quality;
+ 	const char *power_helper;
++	const char *vmedia_helper;
+ 	char authorization[256];
+ 	pthread_mutex_t video_lock;
+ 	pthread_mutex_t usb_lock;
+@@ -162,35 +168,6 @@ static int write_all_fd(int fd, const void *buffer, size_t length)
+ 	return 0;
+ }
+ 
+-static int send_all(int fd, const void *buffer, size_t length)
+-{
+-	const uint8_t *data = buffer;
+-	while (length != 0) {
+-		ssize_t done = send(fd, data, length, MSG_NOSIGNAL);
+-		if (done < 0) {
+-			if (errno == EINTR)
+-				continue;
+-			return -1;
+-		}
+-		data += done;
+-		length -= (size_t)done;
+-	}
+-	return 0;
+-}
+-
+-static void send_response(int fd, int status, const char *reason, const char *type,
+-	const void *body, size_t length)
+-{
+-	char header[512];
+-	int size = snprintf(header, sizeof(header),
+-		"HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %lu\r\n"
+-		"Cache-Control: no-store, no-cache, must-revalidate\r\nConnection: close\r\n"
+-		"X-Content-Type-Options: nosniff\r\n\r\n",
+-		status, reason, type, (unsigned long)length);
+-	if (size > 0 && (size_t)size < sizeof(header) && send_all(fd, header, (size_t)size) == 0 && length != 0)
+-		send_all(fd, body, length);
+-}
+-
+ static void serve_kvm_status(int fd)
+ {
+ 	char body[96];
+@@ -2012,6 +1989,8 @@ static void *client_thread(void *argument)
+ 			send_response(fd, 200, "OK", "text/plain; charset=utf-8", post_codes, strlen(post_codes));
+ 	} else if (strcmp(method, "GET") == 0 && strcmp(path, "/kvm/status") == 0) {
+ 		serve_kvm_status(fd);
++	} else if (vmedia_http_handle(fd, state.vmedia_helper, method, path, body, body_length)) {
++		/* The dedicated module owns the complete /api/v1/vmedia namespace. */
+ 	} else if (strcmp(method, "GET") == 0 && strncmp(path, "/frame.jpg", 10) == 0) {
+ 		struct capture_frame frame;
+ 		if (capture_fresh_frame(&frame) < 0)
+@@ -2107,7 +2086,7 @@ static void usage(const char *program)
+ {
+ 	fprintf(stderr, "usage: %s [--bind IPv4] [--port PORT] [--web-root PATH] [--video-device PATH] "
+ 		"[--usb-device PATH] [--jpeg-mode-path PATH] [--jpeg-quality 0..11] "
+-		"[--auth-file PATH] [--power-helper PATH] [--adopt-adviserd PID | --adopt-file PATH] "
++		"[--auth-file PATH] [--power-helper PATH] [--vmedia-helper PATH] [--adopt-adviserd PID | --adopt-file PATH] "
+ 		"[--no-input]\n", program);
+ }
+ 
+@@ -2122,6 +2101,7 @@ int main(int argc, char **argv)
+ 	const char *web_root = NULL;
+ 	const char *auth_file = NULL;
+ 	const char *power_helper = NULL;
++	const char *vmedia_helper = NULL;
+ 	unsigned long port = 8080;
+ 	unsigned long adopt_pid_value = 0;
+ 	unsigned long jpeg_quality = 7;
+@@ -2141,10 +2121,11 @@ int main(int argc, char **argv)
+ 		{"web-root", required_argument, NULL, 'w'},
+ 		{"auth-file", required_argument, NULL, 'A'},
+ 		{"power-helper", required_argument, NULL, 'P'},
++		{"vmedia-helper", required_argument, NULL, 'M'},
+ 		{"help", no_argument, NULL, 'h'}, {NULL, 0, NULL, 0}
+ 	};
+ 
+-	while ((option = getopt_long(argc, argv, "b:p:v:u:j:q:Q:a:f:w:A:P:nh", options, NULL)) != -1) {
++	while ((option = getopt_long(argc, argv, "b:p:v:u:j:q:Q:a:f:w:A:P:M:nh", options, NULL)) != -1) {
+ 		switch (option) {
+ 		case 'b': bind_address = optarg; break;
+ 		case 'p': {
+@@ -2182,6 +2163,7 @@ int main(int argc, char **argv)
+ 		case 'w': web_root = optarg; break;
+ 		case 'A': auth_file = optarg; break;
+ 		case 'P': power_helper = optarg; break;
++		case 'M': vmedia_helper = optarg; break;
+ 		case 'n': no_input = true; break;
+ 		case 'h': usage(argv[0]); return EXIT_SUCCESS;
+ 		default: usage(argv[0]); return EXIT_FAILURE;
+@@ -2211,7 +2193,12 @@ int main(int argc, char **argv)
+ 		log_message("power helper is not executable: %s", power_helper);
+ 		return EXIT_FAILURE;
+ 	}
++	if (vmedia_helper != NULL && access(vmedia_helper, X_OK) < 0) {
++		log_message("Virtual Media helper is not executable: %s", vmedia_helper);
++		return EXIT_FAILURE;
++	}
+ 	state.power_helper = power_helper;
++	state.vmedia_helper = vmedia_helper;
+ 	if (state.power_helper != NULL) {
+ 		bool initial_power_on;
+ 		if (refresh_power_status(&initial_power_on) < 0)
+diff --git a/MEGARACSP/native-kvm/vendor/novnc/app/imb760.js b/MEGARACSP/native-kvm/vendor/novnc/app/imb760.js
+index 4a79d81..22a2849 100644
+--- a/MEGARACSP/native-kvm/vendor/novnc/app/imb760.js
++++ b/MEGARACSP/native-kvm/vendor/novnc/app/imb760.js
+@@ -118,7 +118,9 @@ window.addEventListener('load', () => {
+     postRefresh.textContent = 'Refresh';
+     const postOutput = document.createElement('pre');
+     postPanel.append(postTitle, postRefresh, postOutput);
+-    document.getElementById('noVNC_control_bar').append(postButton, postPanel);
++    const controlBar = document.getElementById('noVNC_control_bar');
++    controlBar.querySelector('.noVNC_scroll').append(postButton);
++    controlBar.append(postPanel);
+ 
+     const postLabels = {
+         'a0': 'IDE initialization', 'a1': 'IDE reset', 'a2': 'IDE detect', 'a3': 'IDE enable',
+@@ -160,4 +162,146 @@ window.addEventListener('load', () => {
+         if (postPanel.classList.contains('imb760_open')) refreshPostCodes();
+     });
+     postRefresh.addEventListener('click', refreshPostCodes);
++
++    const mediaButton = document.createElement('input');
++    mediaButton.type = 'image';
++    mediaButton.id = 'imb760_media_button';
++    mediaButton.src = 'app/images/media.svg';
++    mediaButton.alt = 'Remote media';
++    mediaButton.title = 'Remote media';
++    mediaButton.className = 'noVNC_button';
++    const mediaPanel = document.createElement('section');
++    mediaPanel.id = 'imb760_media_panel';
++    mediaPanel.innerHTML = `
++        <strong>Remote media</strong>
++        <button type="button" class="imb760_media_refresh">Refresh</button>
++        <form class="imb760_media_form">
++            <label>Device <select name="device"><option value="cd">CD/DVD</option><option value="floppy">Floppy</option><option value="hd">Hard disk</option></select></label>
++            <label>Protocol <select name="protocol"><option value="nfs">NFS</option><option value="cifs">CIFS</option></select></label>
++            <label>Server <input name="server" required placeholder="192.168.1.10"></label>
++            <label>Export or share <input name="path" required placeholder="/exports/installer"></label>
++			<label>Image filename <input name="image" required placeholder="remote-media-valid.img"></label>
++            <div class="imb760_cifs_fields">
++                <label>Username <input name="username" autocomplete="username"></label>
++                <label>Password <input name="password" type="password" autocomplete="current-password"></label>
++                <label>Domain <input name="domain"></label>
++            </div>
++            <button type="submit">Mount</button>
++            <button type="button" class="imb760_media_unmount">Unmount selected</button>
++        </form>
++        <div class="imb760_hdd_redirect">
++            <label>Firmware HDD image <select class="imb760_hdd_images"></select></label>
++            <button type="button" class="imb760_hdd_discover">Discover HDD images</button>
++            <button type="button" class="imb760_hdd_start">Redirect HDD image</button>
++            <button type="button" class="imb760_hdd_stop">Stop HDD redirect</button>
++        </div>
++        <pre class="imb760_media_status">Loading...</pre>`;
++    controlBar.querySelector('.noVNC_scroll').append(mediaButton);
++    controlBar.append(mediaPanel);
++
++    const mediaForm = mediaPanel.querySelector('.imb760_media_form');
++    const mediaStatus = mediaPanel.querySelector('.imb760_media_status');
++    const mediaRefresh = mediaPanel.querySelector('.imb760_media_refresh');
++    const hddImages = mediaPanel.querySelector('.imb760_hdd_images');
++    const updateMediaFields = () => {
++        mediaPanel.classList.toggle('imb760_cifs', mediaForm.protocol.value === 'cifs');
++    };
++    const refreshMedia = async () => {
++        mediaRefresh.disabled = true;
++        try {
++            const response = await fetch('/api/v1/vmedia/remote', { cache: 'no-store' });
++            if (!response.ok) throw Error(`status ${response.status}`);
++            const status = await response.json();
++            mediaStatus.textContent = ['cd', 'floppy', 'hd'].map((device) => {
++                const state = status.media[device];
++                const label = state.mounted ? 'mounted' : state.start ? 'mounting' : 'unmounted';
++                return `${device}: ${label}${state.error ? ` (error ${state.error})` : ''}`;
++            }).join('\n');
++        } catch (error) {
++            mediaStatus.textContent = `Remote media unavailable: ${error.message}`;
++        } finally {
++            mediaRefresh.disabled = false;
++        }
++    };
++    const mediaRequest = async (path, options) => {
++        const response = await fetch(path, options);
++        if (!response.ok && response.status !== 202 && response.status !== 204)
++            throw Error(await response.text() || `status ${response.status}`);
++    };
++    const discoverHddImages = async () => {
++        mediaStatus.textContent = 'Discovering firmware HDD images...';
++        try {
++            const response = await fetch('/api/v1/vmedia/remote/hd/images', { cache: 'no-store' });
++            if (!response.ok) throw Error(await response.text() || `status ${response.status}`);
++            const { images } = await response.json();
++            hddImages.replaceChildren();
++            for (const image of images) {
++                const option = document.createElement('option');
++                option.value = image.index;
++                option.textContent = `${image.index}: ${image.name}`;
++                hddImages.append(option);
++            }
++            mediaStatus.textContent = images.length ? `${images.length} HDD image(s) available` : 'No HDD images available';
++        } catch (error) {
++            mediaStatus.textContent = `HDD discovery failed: ${error.message}`;
++        }
++    };
++    mediaForm.protocol.addEventListener('change', updateMediaFields);
++    mediaForm.addEventListener('submit', async (event) => {
++        event.preventDefault();
++        const data = new URLSearchParams(new FormData(mediaForm));
++        mediaStatus.textContent = 'Submitting mount request...';
++        try {
++            await mediaRequest(`/api/v1/vmedia/remote/${mediaForm.device.value}/mount`, {
++                method: 'POST', body: data,
++                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
++            });
++            mediaStatus.textContent = 'Mount requested; refreshing status...';
++            setTimeout(refreshMedia, 1000);
++        } catch (error) {
++            mediaStatus.textContent = `Mount failed: ${error.message}`;
++        }
++    });
++    mediaPanel.querySelector('.imb760_media_unmount').addEventListener('click', async () => {
++        mediaStatus.textContent = 'Submitting unmount request...';
++        try {
++            await mediaRequest(`/api/v1/vmedia/remote/${mediaForm.device.value}/unmount`, { method: 'POST' });
++            mediaStatus.textContent = 'Unmounted';
++            refreshMedia();
++        } catch (error) {
++            mediaStatus.textContent = `Unmount failed: ${error.message}`;
++        }
++    });
++    mediaPanel.querySelector('.imb760_hdd_discover').addEventListener('click', discoverHddImages);
++    mediaPanel.querySelector('.imb760_hdd_start').addEventListener('click', async () => {
++        if (!hddImages.value) {
++            mediaStatus.textContent = 'Discover and select an HDD image first';
++            return;
++        }
++        mediaStatus.textContent = 'Starting HDD redirect...';
++        try {
++            await mediaRequest('/api/v1/vmedia/remote/hd/redirect', {
++                method: 'POST', body: new URLSearchParams({ image_index: hddImages.value }),
++                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
++            });
++            mediaStatus.textContent = 'HDD redirect requested';
++        } catch (error) {
++            mediaStatus.textContent = `HDD redirect failed: ${error.message}`;
++        }
++    });
++    mediaPanel.querySelector('.imb760_hdd_stop').addEventListener('click', async () => {
++        mediaStatus.textContent = 'Stopping HDD redirect...';
++        try {
++            await mediaRequest('/api/v1/vmedia/remote/hd/redirect/stop', { method: 'POST' });
++            mediaStatus.textContent = 'HDD redirect stopped';
++        } catch (error) {
++            mediaStatus.textContent = `HDD redirect stop failed: ${error.message}`;
++        }
++    });
++    mediaButton.addEventListener('click', () => {
++        mediaPanel.classList.toggle('imb760_open');
++        if (mediaPanel.classList.contains('imb760_open')) refreshMedia();
++    });
++    mediaRefresh.addEventListener('click', refreshMedia);
++    updateMediaFields();
+ });
+diff --git a/MEGARACSP/native-kvm/vendor/novnc/app/styles/imb760.css b/MEGARACSP/native-kvm/vendor/novnc/app/styles/imb760.css
+index 505ee40..a679929 100644
+--- a/MEGARACSP/native-kvm/vendor/novnc/app/styles/imb760.css
++++ b/MEGARACSP/native-kvm/vendor/novnc/app/styles/imb760.css
+@@ -163,3 +163,131 @@ body {
+     word-break: break-word;
+     font: .78rem/1.45 monospace;
+ }
++
++#imb760_media_button {
++    margin-top: .5rem;
++}
++
++#imb760_media_panel {
++    display: none;
++    position: fixed;
++    z-index: 30;
++    top: 1rem;
++    bottom: 1rem;
++    left: 4rem;
++    width: min(29rem, calc(100vw - 5rem));
++    overflow: auto;
++    padding: 1rem;
++    color: #e4e8e8;
++    background: #11181df2;
++    border: 1px solid #6d7c85;
++    box-shadow: 0 1rem 3rem #0009;
++}
++
++#imb760_media_panel.imb760_open {
++    display: block;
++}
++
++#imb760_media_panel > button {
++    float: right;
++}
++
++#imb760_media_panel button {
++    border: 1px solid #607684;
++    color: #e4e8e8;
++    background: #24323b;
++    font: 600 .78rem/1 system-ui, sans-serif;
++    cursor: pointer;
++}
++
++#imb760_media_panel button:hover:not(:disabled) {
++    border-color: #d6aa55;
++    background: #384a54;
++}
++
++#imb760_media_panel button:disabled {
++    opacity: .55;
++    cursor: wait;
++}
++
++.imb760_media_form {
++    display: grid;
++    gap: .7rem;
++    clear: both;
++    padding-top: 1rem;
++}
++
++.imb760_media_form label {
++    display: grid;
++    gap: .25rem;
++    color: #b9c2c7;
++    font-size: .8rem;
++}
++
++.imb760_media_form input,
++.imb760_media_form select,
++.imb760_media_form button {
++    min-width: 0;
++    padding: .45rem;
++}
++
++.imb760_media_form input,
++.imb760_media_form select {
++    border: 1px solid #4d626e;
++    color: #edf1f2;
++    background: #182229;
++}
++
++.imb760_media_form button {
++    min-height: 2.4rem;
++}
++
++.imb760_media_form button[type="submit"] {
++    border-color: #d6aa55;
++    color: #1b1508;
++    background: #e7b85c;
++}
++
++.imb760_hdd_redirect {
++    display: grid;
++    gap: .7rem;
++    margin-top: 1rem;
++    padding-top: 1rem;
++    border-top: 1px solid #4d626e;
++}
++
++.imb760_hdd_redirect label {
++    display: grid;
++    gap: .25rem;
++    color: #b9c2c7;
++    font-size: .8rem;
++}
++
++.imb760_hdd_redirect select,
++.imb760_hdd_redirect button {
++    min-width: 0;
++    min-height: 2.4rem;
++    padding: .45rem;
++}
++
++.imb760_hdd_redirect select {
++    border: 1px solid #4d626e;
++    color: #edf1f2;
++    background: #182229;
++}
++
++.imb760_cifs_fields {
++    display: none;
++    gap: .7rem;
++}
++
++#imb760_media_panel.imb760_cifs .imb760_cifs_fields {
++    display: grid;
++}
++
++.imb760_media_status {
++    margin: 1rem 0 0;
++    color: #b9c2c7;
++    white-space: pre-wrap;
++    font: .8rem/1.5 monospace;
++}

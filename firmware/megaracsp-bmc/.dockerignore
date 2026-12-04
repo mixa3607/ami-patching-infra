@@ -1,0 +1,4 @@
+build/
+work/
+native-kvm/build/
+*.roundtrip.bin

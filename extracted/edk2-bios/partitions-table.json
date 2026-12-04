@@ -1,0 +1,28 @@
+{
+  "partitions": [
+    {
+      "fileName": "10_FIT_table.bin",
+      "description": "FIT table",
+      "beginAddress": "0x01FFA200",
+      "endAddress": "0x01FFA2A8"
+    },
+    {
+      "fileName": "microcodes_hole-0.bin",
+      "description": "197DB236-F856-4924-90F8-CDF12FB875F3 body",
+      "beginAddress": "0x01150090",
+      "endAddress": "0x01196490"
+    },
+    {
+      "fileName": "microcodes_hole-1.bin",
+      "description": "197DB236-F856-4924-90F8-CDF12FB875F3 next pad space",
+      "beginAddress": "0x01196490",
+      "endAddress": "0x01220000"
+    },
+    {
+      "fileName": "microcodes_hole-2.bin",
+      "description": "Empty space before microcode FFS",
+      "beginAddress": "0x01100078",
+      "endAddress": "0x01150000"
+    }
+  ]
+}

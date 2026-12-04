@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "type": "AMI-SetupData-Patch",
+  "questions": [
+    {
+      "id": "OneOf-1186",
+      "comment": "Halt on mem Training Error: Enable => Disable",
+      "accessLevel": 9,
+      "failsafe": 0,
+      "optimal": 0
+    },
+    {
+      "id": "OneOf-1506",
+      "comment": "Memory Boot Health Check: Disable => Auto",
+      "accessLevel": 9,
+      "failsafe": 0,
+      "optimal": 0
+    },
+    {
+      "id": "OneOf-118A",
+      "comment": "SPD CRC Check: Auto => Disable",
+      "accessLevel": 9,
+      "failsafe": 0,
+      "optimal": 0
+    }
+  ]
+}

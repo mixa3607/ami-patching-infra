@@ -1,0 +1,36 @@
+{
+  "partitions": [
+    {
+      "fileName": "10_uboot.bin",
+      "description": "U-Boot bootloader",
+      "beginAddress": "0x00000000",
+      "endAddress": "0x00060000"
+    },
+    {
+      "fileName": "11_uboot-env.bin",
+      "description": "U-Boot environment",
+      "beginAddress": "0x00060000",
+      "endAddress": "0x00080000"
+    },
+    {
+      "fileName": "20_kernel.bin",
+      "description": "Kernel FIT image (kernel + fdt + initramfs)",
+      "beginAddress": "0x00080000",
+      "endAddress": "0x004c0000"
+    },
+    {
+      "fileName": "30_ro-fs.bin",
+      "description": "Read-only root filesystem",
+      "beginAddress": "0x004c0000",
+      "endAddress": "0x01c00000",
+      "fileSystem": "squashfs"
+    },
+    {
+      "fileName": "40_rw-fs.bin",
+      "description": "Writable overlay filesystem",
+      "beginAddress": "0x01c00000",
+      "endAddress": "0x02000000",
+      "fileSystem": "jffs2"
+    }
+  ]
+}

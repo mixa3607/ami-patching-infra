@@ -1,0 +1,4 @@
+{
+  "name": "@imb760/ami-build",
+  "exports": "./build.ts"
+}

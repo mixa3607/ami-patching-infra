@@ -1,0 +1,146 @@
+boardRoot: .
+baseRom: original/files/ami-bios.bin
+dmi:
+  smbiosPath:
+    - { 'kind': 'region', 'subtype': 'bios' }
+    - { 'kind': 'volume', 'fsGuid': '4F1C52D3-D824-4D2A-A2F0-EC40C23C5916' }
+    - { 'kind': 'file', 'guid': '9E21FD93-9C72-4C15-8C4B-E77F1DB2D792' }
+    - { 'kind': 'section', 'subtype': 'guid defined', 'index': 0 }
+    - { 'kind': 'volume', 'fsGuid': '5C60F367-A505-419A-859E-2A4FF6CA6FE5' }
+    - { 'kind': 'file', 'guid': 'DAF4BF89-CE71-4917-B522-C89D32FBC59F', 'subtype': 'freeform' }
+    - { 'kind': 'section', 'subtype': 'freeform subtype guid' }
+  vendorAppend: '; patched by mixa3607'
+  versionAppend: '; patch {version}'
+forms:
+  - name: FpgaSocketSetup
+    firmwarePath:
+      - { 'kind': 'region', 'subtype': 'bios' }
+      - { 'kind': 'volume', 'fsGuid': '5C60F367-A505-419A-859E-2A4FF6CA6FE5' }
+      - { 'kind': 'file', 'guid': 'BCEA6548-E204-4486-8F2A-36E13C7838CE', 'subtype': 'dxe_driver' }
+      - { 'kind': 'section', 'subtype': 'pe32 image' }
+  - name: Platform
+    firmwarePath:
+      - { 'kind': 'region', 'subtype': 'bios' }
+      - { 'kind': 'volume', 'fsGuid': '5C60F367-A505-419A-859E-2A4FF6CA6FE5' }
+      - { 'kind': 'file', 'guid': 'ABBCE13D-E25A-4D9F-A1F9-2F7710786892', 'subtype': 'dxe_driver' }
+      - { 'kind': 'section', 'subtype': 'pe32 image' }
+  - name: ServerMgmtSetup
+    firmwarePath:
+      - { 'kind': 'region', 'subtype': 'bios' }
+      - { 'kind': 'volume', 'fsGuid': '5C60F367-A505-419A-859E-2A4FF6CA6FE5' }
+      - { 'kind': 'file', 'guid': '1B08A1DB-F91A-4FA1-A911-255C417F1CF7', 'subtype': 'dxe_driver' }
+      - { 'kind': 'section', 'subtype': 'pe32 image' }
+  - name: Setup
+    firmwarePath:
+      - { 'kind': 'region', 'subtype': 'bios' }
+      - { 'kind': 'volume', 'fsGuid': '5C60F367-A505-419A-859E-2A4FF6CA6FE5' }
+      - { 'kind': 'file', 'guid': '899407D7-99FE-43D8-9A21-79EC328CAC21', 'subtype': 'dxe_driver' }
+      - { 'kind': 'section', 'subtype': 'pe32 image' }
+  - name: SocketSetup
+    firmwarePath:
+      - { 'kind': 'region', 'subtype': 'bios' }
+      - { 'kind': 'volume', 'fsGuid': '5C60F367-A505-419A-859E-2A4FF6CA6FE5' }
+      - { 'kind': 'file', 'guid': '6B6FD380-2C55-42C6-98BF-CBBC5A9AA666', 'subtype': 'dxe_driver' }
+      - { 'kind': 'section', 'subtype': 'pe32 image' }
+logos:
+  annotation:
+    text: |-
+      Patched by mixa3607
+      {version}
+    font: DejaVu-Sans
+    color: white
+    anchor: topLeft
+    offset: { 'x': 0, 'y': -3 }
+  images:
+    - name: large
+      source: logos/big-logo.bmp
+      fontSize: 30
+      firmwarePath:
+        - { 'kind': 'region', 'subtype': 'bios' }
+        - { 'kind': 'volume', 'fsGuid': '4F1C52D3-D824-4D2A-A2F0-EC40C23C5916' }
+        - { 'kind': 'file', 'guid': '9E21FD93-9C72-4C15-8C4B-E77F1DB2D792' }
+        - { 'kind': 'section', 'subtype': 'guid defined', 'index': 0 }
+        - { 'kind': 'volume', 'fsGuid': '5C60F367-A505-419A-859E-2A4FF6CA6FE5' }
+        - { 'kind': 'file', 'guid': '7BB28B99-61BB-11D5-9A5D-0090273FC14D', 'subtype': 'freeform' }
+        - { 'kind': 'section', 'subtype': 'guid defined' }
+        - { 'kind': 'section', 'subtype': 'raw' }
+    - name: small
+      source: logos/small-logo.bmp
+      fontSize: 20
+      firmwarePath:
+        - { 'kind': 'region', 'subtype': 'bios' }
+        - { 'kind': 'volume', 'fsGuid': '4F1C52D3-D824-4D2A-A2F0-EC40C23C5916' }
+        - { 'kind': 'file', 'guid': '9E21FD93-9C72-4C15-8C4B-E77F1DB2D792' }
+        - { 'kind': 'section', 'subtype': 'guid defined', 'index': 0 }
+        - { 'kind': 'volume', 'fsGuid': '5C60F367-A505-419A-859E-2A4FF6CA6FE5' }
+        - { 'kind': 'file', 'guid': '63819805-67BB-46EF-AA8D-1524A19A01E4', 'subtype': 'freeform' }
+        - { 'kind': 'section', 'subtype': 'raw' }
+nvarDefaults:
+  patchPattern: patches/nvar-defaults/{form}/{store}-nvar-patch.json
+  stores:
+    - name: AF516361-BiosDefaults
+      firmwarePath:
+        - { 'kind': 'region', 'subtype': 'bios' }
+        - { 'kind': 'volume', 'fsGuid': '61C0F511-A691-4F54-974F-B9A42172CE53' }
+        - { 'kind': 'file', 'guid': 'AF516361-B4C5-436E-A7E3-A149A31B1461', 'subtype': 'freeform' }
+        - { 'kind': 'section', 'subtype': 'raw' }
+    - name: 9221315B-BiosDefaults
+      firmwarePath:
+        - { 'kind': 'region', 'subtype': 'bios' }
+        - { 'kind': 'volume', 'fsGuid': '4F1C52D3-D824-4D2A-A2F0-EC40C23C5916' }
+        - {
+            'kind': 'file',
+            'guid': '9E21FD93-9C72-4C15-8C4B-E77F1DB2D792',
+            'subtype': 'volume image',
+          }
+        - { 'kind': 'section', 'subtype': 'guid defined', 'index': 0 }
+        - { 'kind': 'volume', 'fsGuid': '5C60F367-A505-419A-859E-2A4FF6CA6FE5' }
+        - { 'kind': 'file', 'guid': '9221315B-30BB-46B5-813E-1B1BF4712BD3', 'subtype': 'freeform' }
+        - { 'kind': 'section', 'subtype': 'guid defined', 'index': 0 }
+        - { 'kind': 'section', 'subtype': 'raw' }
+setupData:
+  firmwarePath:
+    - { 'kind': 'region', 'subtype': 'bios' }
+    - { 'kind': 'volume', 'fsGuid': '5C60F367-A505-419A-859E-2A4FF6CA6FE5' }
+    - { 'kind': 'file', 'guid': 'FE612B72-203C-47B1-8560-A66D946EB371', 'subtype': 'freeform' }
+    - { 'kind': 'section', 'subtype': 'freeform subtype guid' }
+  patchPattern: patches/setup-data/{form}/SetupData.patch.json
+sct:
+  patchPattern: patches/sct/{form}/{form}_setup.sct.patch.json
+nvramErase:
+  entryIds:
+    - volume:0x01000000:0x80000
+    - volume:0x01080000:0x80000
+microcodes:
+  catalog: vendor/cpumicrocodes/install/lga4189
+  files:
+    - cpu606A4_plat87_ver0B000280_2020-08-17_PRD_5E6AE35E.bin
+    - cpu606A5_plat87_ver0C0002F0_2021-03-08_PRD_F6B24822.bin
+    - cpu606A6_plat87_ver0D000421_2025-08-19_PRD_282B901A.bin
+  containerPath:
+    - { 'kind': 'region', 'subtype': 'bios' }
+    - { 'kind': 'volume', 'fsGuid': '39DAA42C-87CA-4632-8AF3-1EB3D2A2D855' }
+    - { 'kind': 'file', 'guid': '17088572-377F-44EF-8F4E-B09FFF46A070', 'subtype': 'raw' }
+  fitPath:
+    - { 'kind': 'region', 'subtype': 'bios' }
+    - { 'kind': 'volume', 'fsGuid': '61C0F511-A691-4F54-974F-B9A42172CE53' }
+    - { 'kind': 'file', 'guid': 'B52282EE-9B66-44B9-B1CF-7E5040F787C1', 'subtype': 'raw' }
+bridge:
+  component: components/bios-state-lab-bridge
+  efi: BiosStateLabBridge.efi
+  firmwarePath:
+    - { 'kind': 'region', 'subtype': 'bios' }
+    - { 'kind': 'volume', 'fsGuid': '4F1C52D3-D824-4D2A-A2F0-EC40C23C5916' }
+    - { 'kind': 'file', 'guid': '9E21FD93-9C72-4C15-8C4B-E77F1DB2D792' }
+    - { 'kind': 'section', 'subtype': 'guid defined', 'index': 0 }
+    - { 'kind': 'volume', 'fsGuid': '5C60F367-A505-419A-859E-2A4FF6CA6FE5' }
+    - { 'kind': 'file', 'guid': 'D4395796-6F4C-4C6B-B9D1-92DAA7199A84', 'subtype': 'dxe driver' }
+    - { 'kind': 'section', 'subtype': 'pe32 image' }
+exportBin:
+  romName: 'IMB760_BIOS_AMI_mixa3607_mod-{version}.rom'
+exportIso:
+  isoSize: 64mb
+  isoName: 'IMB760_BIOS_AMI_mixa3607_mod-{version}.iso'
+  addFiles:
+    - source: original/files/AfuEfix64.efi
+      target: iso/AfuEfix64.efi

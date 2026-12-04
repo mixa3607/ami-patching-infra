@@ -1,0 +1,37 @@
+# Immutable baseline binaries and extracted datasets
+original/files/
+original/.fetch.*
+extracted/*/output/
+extracted/*/.extract.*
+
+# Vendored third-party tool builds and checkouts
+vendor/*/install/
+vendor/*/sources/
+vendor/*/.fetch.*
+
+# Local builds and temporary worktrees
+tools/*/install/
+tools/*/.build/
+firmware/*/build/
+firmware/*/work/
+firmware/megaracsp-bmc/eth-mac.txt
+firmware/megaracsp-bmc/*.roundtrip.bin
+
+# Local lab host configuration / credentials
+docs/lab-hosts.local.yaml
+*.local.yaml
+
+# Disassembler databases and binary scratch files
+*.i64
+*.id0
+*.id1
+*.id2
+*.nam
+*.til
+
+# IDE and OS junk
+.idea/
+.vscode/
+__pycache__/
+*.pyc
+.DS_Store

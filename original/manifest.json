@@ -1,0 +1,42 @@
+{
+  "board": "Axiomtek IMB760 / Depo DPC627-A",
+  "files": [
+    {
+      "path": "ami-bios.bin",
+      "description": "Axiomtek IMB760 AMI Aptio V1.00 (release 5.21) 32 MiB SPI dump",
+      "size": 33554432,
+      "sha256": "9d4447d4cb9a095a0caa5ca7ecd14645af8936ee43a33071b7394c5f1fb9a961",
+      "url": "https://static.arkprojects.space/public-data/wiki/Axiomtek-IMB760/BIOS/IMB760_AMI_BIOS.bin"
+    },
+    {
+      "path": "edk2-bios.bin",
+      "description": "Depo DPC627-A TianoCore EDK2 v1.0 32 MiB SPI dump",
+      "size": 33554432,
+      "sha256": "04ade2b3c594ec57574e42535ecd81a535086b5eb94d401c07d22ad940c684ff",
+      "url": "https://static.arkprojects.space/public-data/wiki/Axiomtek-IMB760/BIOS/IMB760_EDK2_BIOS.bin"
+    },
+    {
+      "path": "megaracsp-bmc.bin",
+      "description": "Axiomtek IMB760 AMI MegaRAC SP 2.02.76714 zero-boot 32 MiB SPI dump",
+      "size": 33554432,
+      "sha256": "aa8ae3bf892d18689e9ba7d0089a3abc5b413671aa6673a438f7dbf08df2e68c",
+      "url": "https://static.arkprojects.space/public-data/wiki/Axiomtek-IMB760/BMC/IMB760_BMC_mixa3607_F8CC6E033B82_zero-boot.bin"
+    },
+    {
+      "path": "openbmc.bin",
+      "description": "Depo DPC627-A OpenBMC 1.0.1 sanitized 32 MiB SPI dump (MAC set to de:ad:be:ee:ee:ef, rw-fs erased)",
+      "size": 33554432,
+      "sha256": "b3448c9224833d846aa8901ac3345b9144a0eb53549ed09a24785523fddb087b",
+      "url": "https://static.arkprojects.space/public-data/wiki/Axiomtek-IMB760/BMC/IMB760-Depo-OpenBMC-1.0.1-mod-F1.bin"
+    },
+    {
+      "path": "AfuEfix64.efi",
+      "description": "AMI Aptio V AFUEFI x64 UEFI Shell flash utility",
+      "size": 600912,
+      "sha256": "d4398807bf1d83f56001da2b32eafc71ddf19ad339174b4004c9953aff71d880",
+      "url": "https://static.arkprojects.space/public-data/wiki/tools/AMI-Firmware-Update-Utility/afu/afuefi/64/AfuEfi64.zip",
+      "archiveSha256": "0ccb6da61578270b53f70fde81778e3aeee02395656aba8fdc1566ba5a25439b",
+      "archiveEntry": "AfuEfi64/AfuEfix64.efi"
+    }
+  ]
+}

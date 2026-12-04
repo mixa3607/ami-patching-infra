@@ -1,0 +1,13 @@
+# Copy to docs/lab-hosts.local.yaml (gitignored) and fill in local lab details.
+bmc:
+  host: bmc.example.lan
+  webui: http://bmc.example.lan/index.html
+  novnc: http://bmc.example.lan:8080/
+  web_user: admin
+  web_pass: change-me
+  ssh_user: sysadmin
+  ssh_pass: change-me
+
+host:
+  ssh_target: user@host.example.lan
+  bmc_flash_dir: /path/to/lxflash
