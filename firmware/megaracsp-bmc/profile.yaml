@@ -1,0 +1,52 @@
+baseline:
+  path: original/files/megaracsp-bmc.bin
+  size: 33554432
+  sha256: aa8ae3bf892d18689e9ba7d0089a3abc5b413671aa6673a438f7dbf08df2e68c
+partitionsTable: partitions.json
+versionFile: version.txt
+macFile: eth-mac.txt
+macFallbackFile: eth-mac.example.txt
+ubootEnv:
+  partition: 02_uboot-env.bin
+  macVariables:
+    - ethaddr
+    - eth1addr
+firmwareInfo:
+  partition: 90_firmware-info.bin
+  expectedSize: 157
+  fwVersion: '2.02.76714'
+  fwDate: 'Aug 8 2022'
+  buildTimeTemplate: 'MOD N1 VER{ver}'
+  descTemplate: 'RR10 AST2500 MOD N1 VER {ver}'
+  productId: '1'
+  releaseId: RR9
+  codebaseVersion: '3.X'
+configJffs2:
+  partitions:
+    - 20_conf-main.bin
+    - 30_conf-backup.bin
+    - 40_conf-failsafe.bin
+  eraseBlockSize: 65536
+  paddedSize: 458752
+  defaultShell: '/conf/login-shell'
+  nativeKvmUsers: 'admin:admin'
+  extraFiles:
+    - source: payload/tools/login-shell
+      target: login-shell
+payloadSlot:
+  partition: 80_payload-slot-a.bin
+  maxSize: 8388608
+  verifyManifestScript: payload/bootstrap/verify-manifest.sh
+  volumeName: payload
+rootFs:
+  partition: 50_root.cramfs
+  expectedSourceSize: 15929344
+  maxSize: 15929344
+  bootstrapScript: payload/bootstrap/payload-bootstrap.sh
+  dropZoneinfo: legacy
+  volumeName: Compressed
+untouchedPartitions:
+  - 01_uboot.bin
+  - 60_uimage.bin
+  - 70_web-data.cramfs
+outputName: 'IMB760_BMC_mixa3607_mod-{ver}-{version}.bin'

@@ -34,10 +34,11 @@ rm -rf "$build_dir"
 mkdir -p "$build_dir"
 
 docker buildx build --platform linux/amd64 \
+  --build-context deno_ws="$repo_root/tools/deno" \
   --build-context uefi_mod_tools="$repo_root/vendor/uefi-mod-tools/install" \
   --build-context orig="$repo_root/original/files" \
+  --build-arg "REPO_GIT_REF=$patch_version" \
   --output "type=local,dest=$build_dir" \
   .
 
-mv "$build_dir/IMB760_BMC_payload-final.bin" "$build_dir/$image_name"
-sha256sum "$build_dir/$image_name"
+sha256sum "$build_dir/$image_name" "$build_dir/manifest.json"

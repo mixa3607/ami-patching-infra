@@ -1,0 +1,4 @@
+{
+  "name": "@imb760/megaracsp-build",
+  "exports": "./build.ts"
+}

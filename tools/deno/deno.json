@@ -1,7 +1,8 @@
 {
   "workspace": [
     "./lib",
-    "./ami-build"
+    "./ami-build",
+    "./megaracsp-build"
   ],
   "imports": {
     "@std/assert": "jsr:@std/assert@1.0.19",
@@ -12,8 +13,9 @@
   },
   "tasks": {
     "ami:build": "deno run --allow-read --allow-write --allow-run --allow-env=REPO_GIT_REF ami-build/build.ts",
-    "check": "deno check lib/mod.ts lib/pipeline_test.ts ami-build/build.ts",
-    "test": "deno test lib/pipeline_test.ts",
+    "megaracsp:build": "deno run --allow-read --allow-write --allow-run --allow-env=REPO_GIT_REF,SOURCE_DATE_EPOCH megaracsp-build/build.ts",
+    "check": "deno check lib/mod.ts lib/pipeline_test.ts ami-build/build.ts megaracsp-build/build.ts megaracsp-build/megaracsp_test.ts",
+    "test": "deno test --allow-read lib/pipeline_test.ts megaracsp-build/megaracsp_test.ts",
     "lint": "deno lint",
     "fmt:check": "deno fmt --check"
   },

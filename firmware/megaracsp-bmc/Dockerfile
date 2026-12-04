@@ -1,7 +1,10 @@
 # syntax=docker/dockerfile:1.7
+FROM denoland/deno:bin-2.9.6 AS deno
+
 FROM ubuntu:24.04 AS build
 
 ENV DEBIAN_FRONTEND=noninteractive
+COPY --from=deno /deno /usr/local/bin/deno
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         ca-certificates \
@@ -12,7 +15,6 @@ RUN apt-get update \
         fakeroot \
         file \
         gcc-arm-linux-gnueabi \
-        jq \
         libicu74 \
         libc6-dev-armel-cross \
         make \
@@ -51,15 +53,6 @@ RUN wget -q -O /tmp/linux-3.14.17.tar.xz https://cdn.kernel.org/pub/linux/kernel
     && make -C /workspace/linux ARCH=arm CROSS_COMPILE=arm-linux-gnueabi- ast2500evb_defconfig \
     && make -C /workspace/linux ARCH=arm CROSS_COMPILE=arm-linux-gnueabi- modules_prepare
 
-COPY --from=orig /megaracsp-bmc.bin /workspace/original/files/megaracsp-bmc.bin
-COPY partitions.json /workspace/firmware/megaracsp-bmc/
-
-RUN mkdir -p /workspace/firmware/megaracsp-bmc/work \
-    && /workspace/vendor/uefi-mod-tools/install/uefi-mod-tools bin split \
-        --input /workspace/original/files/megaracsp-bmc.bin \
-        --table /workspace/firmware/megaracsp-bmc/partitions.json \
-        --output /tmp/partitions
-
 COPY native-kvm/videocap-src/ /workspace/firmware/megaracsp-bmc/native-kvm/videocap-src/
 
 RUN make -C /workspace/linux M=/workspace/firmware/megaracsp-bmc/native-kvm/videocap-src ARCH=arm \
@@ -68,7 +61,6 @@ RUN make -C /workspace/linux M=/workspace/firmware/megaracsp-bmc/native-kvm/vide
         CROSS_COMPILE=arm-linux-gnueabi- modules
 
 COPY native-kvm/ /workspace/firmware/megaracsp-bmc/native-kvm/
-COPY scripts/ /workspace/firmware/megaracsp-bmc/scripts/
 COPY payload/ /workspace/firmware/megaracsp-bmc/payload/
 
 RUN /workspace/firmware/megaracsp-bmc/payload/tools/build.sh \
@@ -79,8 +71,8 @@ RUN make -C /workspace/firmware/megaracsp-bmc/native-kvm build/ami-kvm-server \
     && arm-linux-gnueabi-gcc -Os -ffreestanding -fno-builtin -fno-stack-protector \
         -fno-unwind-tables -fno-asynchronous-unwind-tables -nostdlib -static -s \
         -Wl,-e,_start -o /tmp/payload-loop \
-        /workspace/firmware/megaracsp-bmc/scripts/payload-loop-start.S \
-        /workspace/firmware/megaracsp-bmc/scripts/payload-loop.c \
+        /workspace/firmware/megaracsp-bmc/payload/bootstrap/payload-loop-start.S \
+        /workspace/firmware/megaracsp-bmc/payload/bootstrap/payload-loop.c \
     && arm-linux-gnueabi-gcc -Os -ffreestanding -fno-stack-protector -nostdlib -static -s \
         -Wl,-e,_start -o /tmp/dio \
         /workspace/firmware/megaracsp-bmc/payload/dio/dio.c
@@ -107,24 +99,17 @@ RUN mkdir -p /workspace/firmware/megaracsp-bmc/work/payloads/native-kvm/vendor /
         /workspace/firmware/megaracsp-bmc/work/payloads/dio/dio \
         /workspace/firmware/megaracsp-bmc/work/payloads/dio/dio.sh
 
-RUN /workspace/firmware/megaracsp-bmc/scripts/build-payload-slot.sh \
-        /workspace/firmware/megaracsp-bmc/work/payload-slot.cramfs \
-        /workspace/firmware/megaracsp-bmc/work/payloads/native-kvm \
-        /workspace/firmware/megaracsp-bmc/work/payloads/dio \
-        /workspace/firmware/megaracsp-bmc/work/payloads/tools \
-    && /workspace/firmware/megaracsp-bmc/scripts/build-root-cramfs.sh \
-        /tmp/partitions/50_root.cramfs \
-        /tmp/payload-loop \
-        /workspace/firmware/megaracsp-bmc/scripts/payload-bootstrap.sh \
-        /workspace/firmware/megaracsp-bmc/work/payload-root.cramfs \
-        --drop-legacy-zoneinfo
+COPY --from=orig /megaracsp-bmc.bin /workspace/original/files/megaracsp-bmc.bin
+COPY --from=deno_ws / /workspace/tools/deno/
+COPY partitions.json profile.yaml eth-mac*.txt version.txt /workspace/firmware/megaracsp-bmc/
 
-COPY eth-mac*.txt version.txt /workspace/firmware/megaracsp-bmc/
+ARG REPO_GIT_REF=build
 
-RUN /workspace/firmware/megaracsp-bmc/scripts/build-mac-version-image.sh --payload \
-        /workspace/firmware/megaracsp-bmc/work/payload-root.cramfs \
-        /workspace/firmware/megaracsp-bmc/work/payload-slot.cramfs \
-        /workspace/firmware/megaracsp-bmc/work/IMB760_BMC_payload-final.bin
+RUN cd /workspace/tools/deno \
+    && REPO_GIT_REF="$REPO_GIT_REF" deno task megaracsp:build \
+        --payloads-dir /workspace/firmware/megaracsp-bmc/work/payloads \
+        --payload-loop /tmp/payload-loop
 
 FROM scratch AS artifact
-COPY --from=build /workspace/firmware/megaracsp-bmc/work/IMB760_BMC_payload-final.bin /
+COPY --from=build /workspace/firmware/megaracsp-bmc/build/*/IMB760_BMC_mixa3607_mod-*.bin /
+COPY --from=build /workspace/firmware/megaracsp-bmc/build/*/manifest.json /
