@@ -1,16 +1,7 @@
 import { parseArgs } from '@std/cli/parse-args';
-import { dirname, fromFileUrl, join, resolve } from '@std/path';
 import { parse as parseYaml } from '@std/yaml';
 import { z } from 'zod';
-
-const powerPlugSchema = z.object({
-  configured: z.boolean(),
-  provider: z.literal('homeassistant'),
-  api_url: z.string().url(),
-  entity_id: z.string().regex(/^[a-z0-9_]+\.[a-z0-9_]+$/),
-  power_sensor_entity_id: z.string().regex(/^[a-z0-9_]+\.[a-z0-9_]+$/).nullable().optional(),
-  token: z.string().min(1),
-});
+import { type PowerPlugConfig, powerPlugSchema, resolveConfigPath } from './config.ts';
 
 const labHostsSchema = z.object({
   recovery: z.object({
@@ -25,7 +16,6 @@ const haStateSchema = z.object({
   attributes: z.record(z.string(), z.unknown()).optional(),
 });
 
-type PowerPlugConfig = z.infer<typeof powerPlugSchema>;
 type HaState = z.infer<typeof haStateSchema>;
 
 interface PlugStatus {
@@ -38,36 +28,6 @@ interface PlugStatus {
 const REQUEST_TIMEOUT_MS = 10_000;
 const STATE_POLL_TIMEOUT_MS = 15_000;
 const STATE_POLL_INTERVAL_MS = 500;
-
-function repoRoot(): string {
-  return resolve(dirname(fromFileUrl(import.meta.url)), '../../..');
-}
-
-async function resolveConfigPath(explicitPath?: string, profile?: string): Promise<string> {
-  if (explicitPath) return resolve(explicitPath);
-  const docsDir = join(repoRoot(), 'docs');
-  if (profile) {
-    return join(docsDir, `lab-hosts.local-${profile}.yaml`);
-  }
-  const matches: string[] = [];
-  for await (const entry of Deno.readDir(docsDir)) {
-    if (entry.isFile && /^lab-hosts\.local(?:-[^.]+)?\.yaml$/.test(entry.name)) {
-      matches.push(join(docsDir, entry.name));
-    }
-  }
-  matches.sort();
-  if (matches.length === 1) return matches[0];
-  if (matches.length === 0) {
-    throw new Error(
-      `No local lab config found in ${docsDir}. Copy docs/lab-hosts.example.yaml to docs/lab-hosts.local-<family>.yaml.`,
-    );
-  }
-  throw new Error(
-    `Multiple local lab configs found (${
-      matches.map((p) => p.split('/').pop()).join(', ')
-    }). Pass --profile <name> or --config <path>.`,
-  );
-}
 
 async function loadPlugConfig(configPath: string): Promise<PowerPlugConfig> {
   const raw = await Deno.readTextFile(configPath);

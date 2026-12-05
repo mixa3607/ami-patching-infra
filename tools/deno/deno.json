@@ -16,8 +16,9 @@
     "ami:build": "deno run --allow-read --allow-write --allow-run --allow-env=REPO_GIT_REF ami-build/build.ts",
     "megaracsp:build": "deno run --allow-read --allow-write --allow-run --allow-env=REPO_GIT_REF,SOURCE_DATE_EPOCH megaracsp-build/build.ts",
     "lab:power": "deno run --allow-read --allow-net lab/power.ts",
-    "check": "deno check lib/mod.ts lib/pipeline_test.ts ami-build/build.ts megaracsp-build/build.ts megaracsp-build/megaracsp_test.ts lab/power.ts",
-    "test": "deno test --allow-read lib/pipeline_test.ts megaracsp-build/megaracsp_test.ts",
+    "lab:timings": "deno run --allow-read --allow-run lab/timings.ts",
+    "check": "deno check lib/mod.ts lib/pipeline_test.ts ami-build/build.ts megaracsp-build/build.ts megaracsp-build/megaracsp_test.ts lab/config.ts lab/power.ts lab/timings.ts lab/timings_test.ts",
+    "test": "deno test --allow-read lib/pipeline_test.ts megaracsp-build/megaracsp_test.ts lab/timings_test.ts",
     "lint": "deno lint",
     "fmt:check": "deno fmt --check"
   },
