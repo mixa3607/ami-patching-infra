@@ -4,8 +4,11 @@ Quarantine for unpromoted experiments, investigations, and prototypes.
 Supported workflows under `firmware/` and `tools/` must never depend on files
 here.
 
+- [`bios-flash-from-bmc/`](bios-flash-from-bmc/README.md) — hardware and firmware reconnaissance proving AST2500 has no SPI path to the host BIOS flash on IMB760.
 - [`bios-state-lab/`](bios-state-lab/README.md) — Linux CLI for building IFR registries, snapshotting EFI variables, evaluating static IFR conditions, and talking to `BiosStateLabBridgeDxe`.
+- [`bmc-flashing-lxflash/`](bmc-flashing-lxflash/README.md) — verified host-side `socflash_x64` BMC flashing procedure, timings, and non-interactive SSH pitfalls.
 - [`megaracsp-client/`](megaracsp-client/README.md) — legacy Python client for MegaRAC SP stock WebUI `config.bak` download/upload.
+- [`megaracsp-vmedia-architecture/`](megaracsp-vmedia-architecture/README.md) — IDA Pro reverse-engineering of MegaRAC SP Virtual Media (`rmedia`, `libvmedia`, `libmediaredir`, `{cd,hd}serverapp`, `libifc`, kernel CIFS/NFS) and stock UI instability root causes.
 - [`memory-oc-recovery/`](memory-oc-recovery/README.md) — PEI/DXE auto-rollback prototype for failed memory overclock boots and notes on AMI NVAR store / `StdDefaults` precedence.
 - [`native-kvm-vmedia/`](native-kvm-vmedia/README.md) — prototype native Virtual Media HTTP API and noVNC toolbar controls for MegaRAC SP `native-kvm`.
 - [`memtimings/`](memtimings/README.md) — Ice Lake-SP IMC timing reader prototypes (`read_timings.py`, `MemTimingsApp`, `MemTimingDxe`).
