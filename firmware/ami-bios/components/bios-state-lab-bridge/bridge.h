@@ -62,6 +62,20 @@ typedef EFI_STATUS (EFIAPI *EFI_SET_VARIABLE)(
     IN VOID *Data
 );
 
+typedef enum {
+    EfiResetCold = 0,
+    EfiResetWarm = 1,
+    EfiResetShutdown = 2,
+    EfiResetPlatformSpecific = 3
+} EFI_RESET_TYPE;
+
+typedef VOID (EFIAPI *EFI_RESET_SYSTEM)(
+    IN EFI_RESET_TYPE ResetType,
+    IN EFI_STATUS ResetStatus,
+    IN UINTN DataSize,
+    IN VOID *ResetData
+);
+
 typedef struct {
     EFI_TABLE_HEADER Hdr;
     VOID *GetTime;
@@ -73,6 +87,8 @@ typedef struct {
     EFI_GET_VARIABLE GetVariable;
     VOID *GetNextVariableName;
     EFI_SET_VARIABLE SetVariable;
+    VOID *GetNextHighMonotonicCount;
+    EFI_RESET_SYSTEM ResetSystem;
 } EFI_RUNTIME_SERVICES;
 
 typedef struct {
@@ -106,12 +122,18 @@ typedef struct {
     EFI_STATUS Status;
 } BSL_STATE_ENTRY;
 
+#define BSL_REQUEST_FLAG_AUTO_RESET      0x00000001U
+#define BSL_REQUEST_FLAG_AUTO_WARM_RESET 0x00000002U
+#define BSL_REQUEST_FLAGS_SUPPORTED      (BSL_REQUEST_FLAG_AUTO_RESET | BSL_REQUEST_FLAG_AUTO_WARM_RESET)
+
+#define BSL_RESULT_FLAG_DID_RESET        0x00000001U
+
 typedef struct {
     UINT8 Magic[8];
     UINT32 Version;
     UINT32 EntryCount;
     UINT32 TotalSize;
-    UINT32 Reserved;
+    UINT32 Flags;
 } BSL_REQUEST_HEADER;
 
 typedef struct {
@@ -126,7 +148,7 @@ typedef struct {
     UINT32 Version;
     UINT32 EntryCount;
     UINT32 TotalSize;
-    UINT32 Reserved;
+    UINT32 Flags;
     EFI_STATUS OverallStatus;
 } BSL_RESULT_HEADER;
 

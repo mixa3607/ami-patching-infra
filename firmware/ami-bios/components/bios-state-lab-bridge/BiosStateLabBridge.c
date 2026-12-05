@@ -96,14 +96,18 @@ static VOID AddResult(BSL_RESULT_HEADER *Header, UINT32 RequestIndex, EFI_STATUS
     if (Status != EFI_SUCCESS && Header->OverallStatus == EFI_SUCCESS) Header->OverallStatus = Status;
 }
 
-static VOID ProcessRequest(EFI_RUNTIME_SERVICES *Runtime) {
+static VOID ProcessRequest(EFI_RUNTIME_SERVICES *Runtime, UINT32 *OutResetFlags) {
     BSL_RESULT_HEADER *Result = (BSL_RESULT_HEADER *)gResult;
     UINTN RequestSize = 0;
     UINT32 RequestAttributes = 0;
+    UINT32 RequestFlags = 0;
+    UINT32 EntryCount = 0;
     EFI_STATUS Status;
+    EFI_STATUS DeleteStatus;
     UINTN Position;
     UINT32 Index;
 
+    *OutResetFlags = 0;
     Status = Runtime->GetVariable(gRequestName, &gBridgeGuid, &RequestAttributes, &RequestSize, 0);
     if (Status == EFI_NOT_FOUND) return;
     InitializeResult(Result);
@@ -120,10 +124,13 @@ static VOID ProcessRequest(EFI_RUNTIME_SERVICES *Runtime) {
     {
         BSL_REQUEST_HEADER *Header = (BSL_REQUEST_HEADER *)gRequest;
         if (!EqualBytes(Header->Magic, "BSLREQ01", 8) || Header->Version != 1 ||
-            Header->TotalSize != RequestSize || Header->TotalSize < sizeof(*Header)) {
+            Header->TotalSize != RequestSize || Header->TotalSize < sizeof(*Header) ||
+            (Header->Flags & ~BSL_REQUEST_FLAGS_SUPPORTED) != 0) {
             AddResult(Result, 0xFFFFFFFFU, EFI_INVALID_PARAMETER);
             goto publish;
         }
+        RequestFlags = Header->Flags;
+        EntryCount = Header->EntryCount;
         Position = sizeof(*Header);
         for (Index = 0; Index < Header->EntryCount; Index++) {
             BSL_REQUEST_ENTRY *Entry;
@@ -174,10 +181,18 @@ static VOID ProcessRequest(EFI_RUNTIME_SERVICES *Runtime) {
     }
 
 publish:
+    /* Delete request BEFORE recording reset intent so a reset loop is impossible. */
+    DeleteStatus = Runtime->SetVariable(gRequestName, &gBridgeGuid, 0, 0, 0);
+    if ((RequestFlags & BSL_REQUEST_FLAGS_SUPPORTED) != 0 &&
+        Result->OverallStatus == EFI_SUCCESS &&
+        EntryCount > 0 &&
+        DeleteStatus == EFI_SUCCESS) {
+        Result->Flags |= BSL_RESULT_FLAG_DID_RESET;
+        *OutResetFlags = RequestFlags;
+    }
     Runtime->SetVariable(gResultName, &gBridgeGuid,
         EFI_VARIABLE_NON_VOLATILE | EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS,
         Result->TotalSize, gResult);
-    Runtime->SetVariable(gRequestName, &gBridgeGuid, 0, 0, 0);
 }
 
 EFI_STATUS EFIAPI BridgeEntry(IN EFI_HANDLE ImageHandle, IN EFI_SYSTEM_TABLE *SystemTable) {
@@ -185,9 +200,11 @@ EFI_STATUS EFIAPI BridgeEntry(IN EFI_HANDLE ImageHandle, IN EFI_SYSTEM_TABLE *Sy
     BSL_STATE_HEADER *Header = (BSL_STATE_HEADER *)gState;
     UINTN Position = sizeof(*Header);
     UINTN Index;
+    UINT32 ResetFlags = 0;
+    EFI_STATUS StateStatus;
 
     (void)ImageHandle;
-    ProcessRequest(Runtime);
+    ProcessRequest(Runtime, &ResetFlags);
     ZeroBytes(gState, sizeof(gState));
     CopyBytes(Header->Magic, "BSLSTATE", 8);
     Header->Version = 1;
@@ -224,11 +241,20 @@ EFI_STATUS EFIAPI BridgeEntry(IN EFI_HANDLE ImageHandle, IN EFI_SYSTEM_TABLE *Sy
     }
 
     Header->TotalSize = (UINT32)Position;
-    return Runtime->SetVariable(
+    StateStatus = Runtime->SetVariable(
         gStateName,
         &gBridgeGuid,
         EFI_VARIABLE_NON_VOLATILE | EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS,
         Position,
         gState
     );
+
+    if (ResetFlags != 0 && Runtime->ResetSystem != 0) {
+        EFI_RESET_TYPE ResetType = (ResetFlags & BSL_REQUEST_FLAG_AUTO_WARM_RESET) != 0
+            ? EfiResetWarm
+            : EfiResetCold;
+        Runtime->ResetSystem(ResetType, EFI_SUCCESS, 0, 0);
+    }
+
+    return StateStatus;
 }
