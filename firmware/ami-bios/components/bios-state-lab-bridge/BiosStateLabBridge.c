@@ -108,12 +108,12 @@ static VOID ProcessRequest(EFI_RUNTIME_SERVICES *Runtime) {
     if (Status == EFI_NOT_FOUND) return;
     InitializeResult(Result);
     if (Status != EFI_BUFFER_TOO_SMALL || RequestSize > sizeof(gRequest)) {
-        AddResult(Result, 0xFFFFFFFFU, Status);
+        AddResult(Result, 0xFFFFFFFFU, Status == EFI_SUCCESS ? EFI_INVALID_PARAMETER : Status);
         goto publish;
     }
     Status = Runtime->GetVariable(gRequestName, &gBridgeGuid, &RequestAttributes, &RequestSize, gRequest);
     if (Status != EFI_SUCCESS || RequestSize < sizeof(BSL_REQUEST_HEADER)) {
-        AddResult(Result, 0xFFFFFFFFU, Status);
+        AddResult(Result, 0xFFFFFFFFU, Status == EFI_SUCCESS ? EFI_INVALID_PARAMETER : Status);
         goto publish;
     }
 
@@ -138,7 +138,8 @@ static VOID ProcessRequest(EFI_RUNTIME_SERVICES *Runtime) {
             Entry = (BSL_REQUEST_ENTRY *)(gRequest + Position);
             Position += sizeof(*Entry);
             if (Entry->NameBytes == 0 || (Entry->NameBytes & 1) != 0 || Entry->DataBytes == 0 ||
-                Position + Entry->NameBytes + Entry->DataBytes > Header->TotalSize) {
+                Entry->NameBytes > Header->TotalSize - Position ||
+                Entry->DataBytes > Header->TotalSize - Position - Entry->NameBytes) {
                 AddResult(Result, Index, EFI_INVALID_PARAMETER);
                 break;
             }
@@ -158,8 +159,13 @@ static VOID ProcessRequest(EFI_RUNTIME_SERVICES *Runtime) {
             }
             EntryStatus = Runtime->GetVariable(Target->Name, &Target->Guid, &TargetAttributes, &TargetSize, gWork);
             if (EntryStatus == EFI_SUCCESS) {
-                CopyBytes(gWork + Entry->Offset, gRequest + Position, Entry->DataBytes);
-                EntryStatus = Runtime->SetVariable(Target->Name, &Target->Guid, TargetAttributes, TargetSize, gWork);
+                if (TargetSize > sizeof(gWork) || Entry->Offset > TargetSize ||
+                    Entry->DataBytes > TargetSize - Entry->Offset) {
+                    EntryStatus = EFI_BAD_BUFFER_SIZE;
+                } else {
+                    CopyBytes(gWork + Entry->Offset, gRequest + Position, Entry->DataBytes);
+                    EntryStatus = Runtime->SetVariable(Target->Name, &Target->Guid, TargetAttributes, TargetSize, gWork);
+                }
             }
             AddResult(Result, Index, EntryStatus);
             Position += Entry->DataBytes;
@@ -202,8 +208,11 @@ EFI_STATUS EFIAPI BridgeEntry(IN EFI_HANDLE ImageHandle, IN EFI_SYSTEM_TABLE *Sy
         Position += NameBytes;
 
         Status = Runtime->GetVariable(gTargets[Index].Name, &gTargets[Index].Guid, &Attributes, &DataBytes, 0);
-        if (Status == EFI_BUFFER_TOO_SMALL && Position + DataBytes <= sizeof(gState)) {
+        if (Status == EFI_BUFFER_TOO_SMALL && DataBytes <= sizeof(gState) - Position) {
             Status = Runtime->GetVariable(gTargets[Index].Name, &gTargets[Index].Guid, &Attributes, &DataBytes, gState + Position);
+            if (Status != EFI_SUCCESS || DataBytes > sizeof(gState) - Position) {
+                DataBytes = 0;
+            }
         } else {
             DataBytes = 0;
         }

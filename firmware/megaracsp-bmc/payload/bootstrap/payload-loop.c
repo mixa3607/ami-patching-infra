@@ -44,6 +44,11 @@ static int parse_offset(const char *text, uint64_t *offset)
 		else if (*text >= 'A' && *text <= 'F') digit = (unsigned)(*text - 'A') + 10;
 		else return -1;
 		if (digit >= base) return -1;
+		if (base == 16) {
+			if (value > (UINT64_MAX >> 4)) return -1;
+		} else {
+			if (value > 1844674407370955161ULL || (value == 1844674407370955161ULL && digit > 5)) return -1;
+		}
 		value = value * base + digit;
 		text++;
 	}
@@ -72,8 +77,16 @@ int loop_main(unsigned long *stack)
 	if (parse_offset(argv[3], &offset) < 0) return 2;
 	backing_fd = syscall3(SYS_OPEN, (long)argv[2], O_RDONLY, 0);
 	loop_fd = syscall3(SYS_OPEN, (long)argv[1], O_RDWR, 0);
-	if (backing_fd < 0 || loop_fd < 0) return 1;
-	if (syscall3(SYS_IOCTL, loop_fd, LOOP_SET_FD, backing_fd) < 0) return 1;
+	if (backing_fd < 0 || loop_fd < 0) {
+		if (backing_fd >= 0) syscall3(SYS_CLOSE, backing_fd, 0, 0);
+		if (loop_fd >= 0) syscall3(SYS_CLOSE, loop_fd, 0, 0);
+		return 1;
+	}
+	if (syscall3(SYS_IOCTL, loop_fd, LOOP_SET_FD, backing_fd) < 0) {
+		syscall3(SYS_CLOSE, backing_fd, 0, 0);
+		syscall3(SYS_CLOSE, loop_fd, 0, 0);
+		return 1;
+	}
 	for (i = 0; i < sizeof(info); i++) byte[i] = 0;
 	info.lo_offset = offset;
 	info.lo_flags = LO_FLAGS_READ_ONLY;

@@ -4,7 +4,7 @@
  * Freestanding static ARM EABI executable, no libc. Talks to the PCA9554 on
  * the shared PCH SMBus (BMC i2c-0, 7-bit address 0x22).
  *
- *   dio r <bus> <addr> [reg]      read one byte register
+ *   dio r <bus> <addr> [reg]        read one byte register
  *   dio w <bus> <addr> <reg> <val>  write one byte register
  */
 typedef unsigned char u8;
@@ -14,6 +14,9 @@ typedef unsigned int u32;
 typedef union { u8 byte; u16 word; u8 block[34]; } smbus_data;
 typedef struct { u8 read_write; u8 command; u32 size; smbus_data *data; } smbus_ioctl_data;
 
+_Static_assert(sizeof(smbus_ioctl_data) == 12, "unexpected ARM32 i2c_smbus_ioctl_data ABI");
+
+#define SYS_open 5
 #define SYS_close 6
 #define SYS_write 4
 #define SYS_ioctl 54
@@ -54,50 +57,84 @@ static void puthex(u32 v)
 	put(b);
 }
 
-static long atol_h(const char *s)
+static int parse_hex(const char *s, u32 *out)
 {
-	long v = 0;
+	u32 v = 0;
 	if (s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) s += 2;
+	if (!*s) return -1;
 	for (; *s; s++) {
 		char c = *s;
-		int d;
-		if (c >= '0' && c <= '9') d = c - '0';
-		else if (c >= 'a' && c <= 'f') d = c - 'a' + 10;
-		else if (c >= 'A' && c <= 'F') d = c - 'A' + 10;
-		else break;
-		v = v * 16 + d;
+		u32 d;
+		if (c >= '0' && c <= '9') d = (u32)(c - '0');
+		else if (c >= 'a' && c <= 'f') d = (u32)(c - 'a' + 10);
+		else if (c >= 'A' && c <= 'F') d = (u32)(c - 'A' + 10);
+		else return -1;
+		if (v > 0x0fffffffU) return -1;
+		v = (v << 4) | d;
 	}
-	return v;
+	*out = v;
+	return 0;
 }
 
 int main(int argc, char **argv)
 {
 	smbus_ioctl_data a;
 	smbus_data d;
+	u32 addr, reg = 0, val = 0;
 	int fd;
-	if (argc < 4) {
+	int is_read;
+	if (argc < 4 || argv[1][1] != '\0' || (argv[1][0] != 'r' && argv[1][0] != 'w')) {
 		put("dio r <bus> <addr> [reg] | dio w <bus> <addr> <reg> <val>\n");
 		return 1;
 	}
-	fd = sc(5, (long)argv[2], O_RDWR, 0);
+	is_read = argv[1][0] == 'r';
+	if (parse_hex(argv[3], &addr) < 0 || addr > 0x7fU) {
+		put("bad addr\n");
+		return 1;
+	}
+	if (is_read) {
+		if (argc > 5 || (argc == 5 && (parse_hex(argv[4], &reg) < 0 || reg > 0xffU))) {
+			put("bad reg\n");
+			return 1;
+		}
+	} else {
+		if (argc != 6 || parse_hex(argv[4], &reg) < 0 || reg > 0xffU ||
+		    parse_hex(argv[5], &val) < 0 || val > 0xffU) {
+			put("dio w <bus> <addr> <reg> <val>\n");
+			return 1;
+		}
+	}
+
+	fd = sc(SYS_open, (long)argv[2], O_RDWR, 0);
 	if (fd < 0) { put("open fail\n"); return 1; }
-	if (sc(SYS_ioctl, fd, I2C_SLAVE, atol_h(argv[3])) < 0) { put("slave fail\n"); return 1; }
-	if (argv[1][0] == 'r') {
+	if (sc(SYS_ioctl, fd, I2C_SLAVE, (long)addr) < 0) {
+		sc(SYS_close, fd, 0, 0);
+		put("slave fail\n");
+		return 1;
+	}
+	if (is_read) {
 		a.read_write = I2C_SMBUS_READ;
-		a.command = (u8)(argc > 4 ? atol_h(argv[4]) : 0);
+		a.command = (u8)reg;
 		a.size = I2C_SMBUS_BYTE_DATA;
 		a.data = &d;
-		if (sc(SYS_ioctl, fd, I2C_SMBUS, (long)&a) < 0) { put("read fail\n"); return 1; }
+		if (sc(SYS_ioctl, fd, I2C_SMBUS, (long)&a) < 0) {
+			sc(SYS_close, fd, 0, 0);
+			put("read fail\n");
+			return 1;
+		}
 		puthex(d.byte);
 		put("\n");
 	} else {
-		if (argc < 6) { put("dio w <bus> <addr> <reg> <val>\n"); return 1; }
 		a.read_write = I2C_SMBUS_WRITE;
-		a.command = (u8)atol_h(argv[4]);
+		a.command = (u8)reg;
 		a.size = I2C_SMBUS_BYTE_DATA;
-		d.byte = (u8)atol_h(argv[5]);
+		d.byte = (u8)val;
 		a.data = &d;
-		if (sc(SYS_ioctl, fd, I2C_SMBUS, (long)&a) < 0) { put("write fail\n"); return 1; }
+		if (sc(SYS_ioctl, fd, I2C_SMBUS, (long)&a) < 0) {
+			sc(SYS_close, fd, 0, 0);
+			put("write fail\n");
+			return 1;
+		}
 		put("ok\n");
 	}
 	sc(SYS_close, fd, 0, 0);

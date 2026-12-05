@@ -6,6 +6,7 @@
 #include <fcntl.h>
 #include <getopt.h>
 #include <netinet/in.h>
+#include <poll.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdarg.h>
@@ -213,7 +214,7 @@ static void serve_kvm_status(int fd)
 static int write_unsigned_setting(const char *path, unsigned value)
 {
 	char text[16];
-	int fd = open(path, O_WRONLY);
+	int fd = open(path, O_WRONLY | O_CLOEXEC);
 	int result;
 	int length;
 	if (fd < 0)
@@ -589,7 +590,7 @@ static int read_process_identity(pid_t pid, unsigned long long *start_time, char
 	unsigned field = 3;
 
 	snprintf(path, sizeof(path), "/proc/%ld/stat", (long)pid);
-	fd = open(path, O_RDONLY);
+	fd = open(path, O_RDONLY | O_CLOEXEC);
 	if (fd < 0)
 		return -1;
 	length = read(fd, buffer, sizeof(buffer) - 1);
@@ -774,7 +775,7 @@ static int adopt_file_input(const char *path, const char *usb_device)
 	struct stat metadata;
 	int fd;
 
-	fd = open(path, O_RDONLY | O_NOFOLLOW);
+	fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
 	if (fd < 0)
 		return -1;
 	if (fstat(fd, &metadata) < 0)
@@ -792,7 +793,7 @@ static int adopt_file_input(const char *path, const char *usb_device)
 	close(fd);
 	if (validate_adopted_pair(&records[0], &records[1]) < 0)
 		return -1;
-	state.usb_fd = open(usb_device, O_RDWR);
+	state.usb_fd = open(usb_device, O_RDWR | O_CLOEXEC);
 	if (state.usb_fd < 0)
 		return -1;
 	install_adopted_records(&records[0], &records[1]);
@@ -818,7 +819,7 @@ static int adopt_adviserd_input(pid_t pid, const char *usb_device)
 	    read_process_identity(pid, &start_time, NULL) < 0)
 		return -1;
 	snprintf(path, sizeof(path), "/proc/%ld/mem", (long)pid);
-	memory_fd = open(path, O_RDONLY);
+	memory_fd = open(path, O_RDONLY | O_CLOEXEC);
 	if (memory_fd < 0)
 		return -1;
 	if (read_exact_at(memory_fd, &mouse, sizeof(mouse), ADVISERD_MOUSE_ADDRESS) < 0 ||
@@ -826,7 +827,7 @@ static int adopt_adviserd_input(pid_t pid, const char *usb_device)
 		goto out;
 	if (validate_adopted_pair(&mouse, &keyboard) < 0)
 		goto out;
-	state.usb_fd = open(usb_device, O_RDWR);
+	state.usb_fd = open(usb_device, O_RDWR | O_CLOEXEC);
 	if (state.usb_fd < 0)
 		goto out;
 	if (verify_adviserd_executable(pid) < 0 ||
@@ -844,7 +845,7 @@ static int adopt_adviserd_input(pid_t pid, const char *usb_device)
 out:
 	if (memory_fd >= 0)
 		close(memory_fd);
-	if (result < 0 && state.usb_fd >= 0) {
+	if (result < 0 && state.usb_fd >= 0 && !state.mouse_reserved && !state.keyboard_reserved) {
 		close(state.usb_fd);
 		state.usb_fd = -1;
 	}
@@ -853,7 +854,7 @@ out:
 
 static int initialize_input(const char *device)
 {
-	state.usb_fd = open(device, O_RDWR);
+	state.usb_fd = open(device, O_RDWR | O_CLOEXEC);
 	if (state.usb_fd < 0)
 		return -1;
 	if (enable_usb_upstream() < 0)
@@ -914,16 +915,30 @@ static int handle_mouse(const char *body)
 	return 0;
 }
 
-static size_t content_length(const char *headers)
+static int parse_content_length(const char *headers, const char *header_end, size_t *out_length)
 {
 	const char *line = headers;
-	while ((line = strchr(line, '\n')) != NULL) {
+	*out_length = 0;
+	while ((line = strchr(line, '\n')) != NULL && line < header_end) {
 		line++;
-		if (strncasecmp(line, "Content-Length:", 15) == 0) {
+		if (line >= header_end)
+			break;
+		if ((size_t)(header_end - line) >= 15 && strncasecmp(line, "Content-Length:", 15) == 0) {
+			const char *p = line + 15;
 			char *end;
-			unsigned long value = strtoul(line + 15, &end, 10);
-			if (end != line + 15 && value <= HTTP_BUFFER_SIZE)
-				return (size_t)value;
+			unsigned long value;
+			while (p < header_end && (*p == ' ' || *p == '\t'))
+				p++;
+			if (p >= header_end || *p < '0' || *p > '9')
+				return -1;
+			errno = 0;
+			value = strtoul(p, &end, 10);
+			while (end < header_end && (*end == ' ' || *end == '\t'))
+				end++;
+			if (errno != 0 || (*end != '\r' && *end != '\n') || value > HTTP_BUFFER_SIZE)
+				return -1;
+			*out_length = (size_t)value;
+			return 0;
 		}
 	}
 	return 0;
@@ -940,16 +955,14 @@ static int run_power_helper(const char *action, char *output, size_t output_size
 		errno = ENOSYS;
 		return -1;
 	}
-	if (output != NULL && (output_size < 2 || pipe(pipe_fds) < 0))
+	if (output != NULL && (output_size < 2 || pipe2(pipe_fds, O_CLOEXEC) < 0))
 		return -1;
 	pthread_mutex_lock(&state.power_lock);
 	pid = fork();
 	if (pid == 0) {
 		if (output != NULL) {
-			close(pipe_fds[0]);
 			if (dup2(pipe_fds[1], STDOUT_FILENO) < 0)
 				_exit(126);
-			close(pipe_fds[1]);
 		}
 		execl(state.power_helper, state.power_helper, action, (char *)NULL);
 		_exit(127);
@@ -957,12 +970,19 @@ static int run_power_helper(const char *action, char *output, size_t output_size
 	if (pid < 0)
 		goto out;
 	if (output != NULL) {
-		ssize_t count;
 		close(pipe_fds[1]);
 		pipe_fds[1] = -1;
-		while (used + 1 < output_size &&
-		       (count = read(pipe_fds[0], output + used, output_size - used - 1)) > 0)
+		while (used + 1 < output_size) {
+			ssize_t count = read(pipe_fds[0], output + used, output_size - used - 1);
+			if (count < 0) {
+				if (errno == EINTR)
+					continue;
+				break;
+			}
+			if (count == 0)
+				break;
 			used += (size_t)count;
+		}
 		output[used] = '\0';
 	}
 	while (waitpid(pid, &status, 0) < 0) {
@@ -1133,13 +1153,29 @@ static int load_auth_file(const char *path)
 	char encoded[192];
 	char *separator;
 	struct stat metadata;
+	int fd;
 	FILE *file;
-	if (stat(path, &metadata) < 0 || !S_ISREG(metadata.st_mode) ||
-	    (metadata.st_mode & 0077) != 0)
+	size_t raw_len;
+	fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+	if (fd < 0)
 		return -1;
-	file = fopen(path, "r");
-	if (file == NULL || fgets(line, sizeof(line), file) == NULL) {
-		if (file != NULL) fclose(file);
+	if (fstat(fd, &metadata) < 0 || !S_ISREG(metadata.st_mode) ||
+	    (metadata.st_mode & 0077) != 0) {
+		close(fd);
+		return -1;
+	}
+	file = fdopen(fd, "r");
+	if (file == NULL) {
+		close(fd);
+		return -1;
+	}
+	if (fgets(line, sizeof(line), file) == NULL) {
+		fclose(file);
+		return -1;
+	}
+	raw_len = strlen(line);
+	if (raw_len == sizeof(line) - 1 && line[raw_len - 1] != '\n' && fgetc(file) != EOF) {
+		fclose(file);
 		return -1;
 	}
 	fclose(file);
@@ -1824,7 +1860,7 @@ static int open_web_file(const char *request_path, char *clean_path, size_t clea
 		return -1;
 	memcpy(clean_path, relative, length);
 	clean_path[length] = '\0';
-	directory = dup(state.web_root_fd);
+	directory = fcntl(state.web_root_fd, F_DUPFD_CLOEXEC, 0);
 	if (directory < 0)
 		return -1;
 	component = clean_path;
@@ -1835,7 +1871,7 @@ static int open_web_file(const char *request_path, char *clean_path, size_t clea
 			*next = '\0';
 		if (component[0] == '\0' || strcmp(component, ".") == 0 || strcmp(component, "..") == 0)
 			goto out;
-		opened = openat(directory, component, O_RDONLY | O_NOFOLLOW |
+		opened = openat(directory, component, O_RDONLY | O_NOFOLLOW | O_CLOEXEC |
 			(next == NULL ? 0 : O_DIRECTORY));
 		if (opened < 0)
 			goto out;
@@ -1878,6 +1914,8 @@ static void serve_web_file(int client_fd, const char *request_path)
 	if (length > 0 && (size_t)length < sizeof(header) && send_all(client_fd, header, (size_t)length) == 0) {
 		for (;;) {
 			ssize_t count = read(file_fd, buffer, sizeof(buffer));
+			if (count < 0 && errno == EINTR)
+				continue;
 			if (count <= 0 || send_all(client_fd, buffer, (size_t)count) < 0)
 				break;
 		}
@@ -1897,9 +1935,8 @@ static int read_post_codes(char *output, size_t output_size)
 {
 	int pipe_fd[2];
 	pid_t child;
-	ssize_t count;
 	size_t used = 0;
-	if (output_size == 0 || pipe(pipe_fd) < 0)
+	if (output_size == 0 || pipe2(pipe_fd, O_CLOEXEC) < 0)
 		return -1;
 	child = fork();
 	if (child < 0) {
@@ -1908,17 +1945,26 @@ static int read_post_codes(char *output, size_t output_size)
 		return -1;
 	}
 	if (child == 0) {
-		dup2(pipe_fd[1], STDOUT_FILENO);
-		close(pipe_fd[0]);
-		close(pipe_fd[1]);
+		if (dup2(pipe_fd[1], STDOUT_FILENO) < 0)
+			_exit(126);
 		execl("/usr/local/bin/bioscode", "bioscode", "0", (char *)NULL);
 		_exit(127);
 	}
 	close(pipe_fd[1]);
-	while (used + 1 < output_size && (count = read(pipe_fd[0], output + used, output_size - used - 1)) > 0)
+	while (used + 1 < output_size) {
+		ssize_t count = read(pipe_fd[0], output + used, output_size - used - 1);
+		if (count < 0) {
+			if (errno == EINTR)
+				continue;
+			break;
+		}
+		if (count == 0)
+			break;
 		used += (size_t)count;
+	}
 	close(pipe_fd[0]);
-	waitpid(child, NULL, 0);
+	while (waitpid(child, NULL, 0) < 0 && errno == EINTR)
+		;
 	output[used] = '\0';
 	return used == 0 ? -1 : 0;
 }
@@ -1933,11 +1979,15 @@ static void *client_thread(void *argument)
 	char *body;
 	size_t used = 0;
 	size_t body_length;
-	struct timeval timeout = {.tv_sec = 5, .tv_usec = 0};
+	struct timeval rcv_timeout = {.tv_sec = 5, .tv_usec = 0};
+	struct timeval snd_timeout = {.tv_sec = 10, .tv_usec = 0};
 
-	setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
+	setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &rcv_timeout, sizeof(rcv_timeout));
+	setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &snd_timeout, sizeof(snd_timeout));
 	while (used < HTTP_BUFFER_SIZE) {
 		ssize_t received = recv(fd, request + used, HTTP_BUFFER_SIZE - used, 0);
+		if (received < 0 && errno == EINTR)
+			continue;
 		if (received <= 0)
 			goto done;
 		used += (size_t)received;
@@ -1946,7 +1996,8 @@ static void *client_thread(void *argument)
 		if (header_end != NULL)
 			break;
 	}
-	if (header_end == NULL || sscanf(request, "%7s %255s", method, path) != 2) {
+	if (header_end == NULL || memchr(request, '\0', (size_t)(header_end - request)) != NULL ||
+	    sscanf(request, "%7s %255s", method, path) != 2) {
 		send_response(fd, 400, "Bad Request", "text/plain", "bad request\n", 12);
 		goto done;
 	}
@@ -1955,9 +2006,14 @@ static void *client_thread(void *argument)
 		goto done;
 	}
 	body = header_end + 4;
-	body_length = content_length(request);
+	if (parse_content_length(request, header_end, &body_length) < 0) {
+		send_response(fd, 400, "Bad Request", "text/plain", "invalid content-length\n", 23);
+		goto done;
+	}
 	while ((size_t)(request + used - body) < body_length && used < HTTP_BUFFER_SIZE) {
 		ssize_t received = recv(fd, request + used, HTTP_BUFFER_SIZE - used, 0);
+		if (received < 0 && errno == EINTR)
+			continue;
 		if (received <= 0)
 			goto done;
 		used += (size_t)received;
@@ -2026,12 +2082,14 @@ static void *client_thread(void *argument)
 		else if (body_length != 8)
 			send_response(fd, 400, "Bad Request", "text/plain", "expected 8 bytes\n", 17);
 		else {
+			int kbd_rc;
 			pthread_mutex_lock(&state.usb_lock);
-			if (send_keyboard_locked((const uint8_t *)body) < 0)
+			kbd_rc = send_keyboard_locked((const uint8_t *)body);
+			pthread_mutex_unlock(&state.usb_lock);
+			if (kbd_rc < 0)
 				send_response(fd, 503, "Service Unavailable", "text/plain", "input failed\n", 13);
 			else
 				send_response(fd, 204, "No Content", "text/plain", NULL, 0);
-			pthread_mutex_unlock(&state.usb_lock);
 		}
 	} else if (strcmp(method, "POST") == 0 && strcmp(path, "/input/mouse") == 0) {
 		if (!state.input_enabled)
@@ -2069,12 +2127,12 @@ static void release_resources(void)
 			send_mouse_locked(0, state.mouse_x, state.mouse_y, 0);
 		pthread_mutex_unlock(&state.usb_lock);
 	}
-	if (state.mouse_reserved) {
+	if (state.mouse_reserved && state.usb_fd >= 0) {
 		if (ioctl(state.usb_fd, USB_REL_INTERFACE, &state.mouse) < 0)
 			log_message("warning: failed to release mouse interface: %s", strerror(errno));
 		state.mouse_reserved = false;
 	}
-	if (state.keyboard_reserved) {
+	if (state.keyboard_reserved && state.usb_fd >= 0) {
 		if (ioctl(state.usb_fd, USB_REL_INTERFACE, &state.keyboard) < 0)
 			log_message("warning: failed to release keyboard interface: %s", strerror(errno));
 		state.keyboard_reserved = false;
@@ -2099,8 +2157,6 @@ static void signal_handler(int signal_number)
 {
 	(void)signal_number;
 	stopping = 1;
-	if (listen_fd >= 0)
-		close(listen_fd);
 }
 
 static void usage(const char *program)
@@ -2197,7 +2253,7 @@ int main(int argc, char **argv)
 		char path[1024];
 		int length = snprintf(path, sizeof(path), "%s/novnc", web_root);
 		if (length < 0 || (size_t)length >= sizeof(path) ||
-		    (state.web_root_fd = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)) < 0) {
+		    (state.web_root_fd = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)) < 0) {
 			log_message("cannot open noVNC web root %s/novnc: %s", web_root,
 				length < 0 || (size_t)length >= sizeof(path) ? "path too long" : strerror(errno));
 			return EXIT_FAILURE;
@@ -2217,10 +2273,11 @@ int main(int argc, char **argv)
 		if (refresh_power_status(&initial_power_on) < 0)
 			log_message("warning: cannot read initial host power status: %s", strerror(errno));
 	}
-	if (state.authorization[0] == '\0')
+	if (state.authorization[0] == '\0') {
 		log_message("SECURITY WARNING: ami-kvm-server has no authentication and accepts input from any reachable client");
-	if (state.power_helper != NULL)
-		log_message("SECURITY WARNING: unauthenticated clients can also control host power");
+		if (state.power_helper != NULL)
+			log_message("SECURITY WARNING: unauthenticated clients can also control host power");
+	}
 	log_message("adviserd and the vendor KVM/VNC service MUST NOT run concurrently with this server");
 	if (adopt_pid_value != 0) {
 		if (adopt_adviserd_input((pid_t)adopt_pid_value, usb_device) < 0) {
@@ -2242,7 +2299,7 @@ int main(int argc, char **argv)
 		release_resources();
 		return EXIT_FAILURE;
 	}
-	state.video_fd = open(video_device, O_RDONLY | O_SYNC);
+	state.video_fd = open(video_device, O_RDONLY | O_SYNC | O_CLOEXEC);
 	if (state.video_fd < 0) {
 		log_message("cannot open %s: %s", video_device, strerror(errno));
 		release_resources();
@@ -2283,7 +2340,7 @@ int main(int argc, char **argv)
 	sigemptyset(&action.sa_mask);
 	sigaction(SIGINT, &action, NULL);
 	sigaction(SIGTERM, &action, NULL);
-	listen_fd = socket(AF_INET, SOCK_STREAM, 0);
+	listen_fd = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
 	if (listen_fd < 0 || setsockopt(listen_fd, SOL_SOCKET, SO_REUSEADDR, &enabled, sizeof(enabled)) < 0) {
 		log_message("cannot create listening socket: %s", strerror(errno));
 		release_resources();
@@ -2306,8 +2363,19 @@ int main(int argc, char **argv)
 	}
 	log_message("listening on http://%s:%lu/", bind_address, port);
 	while (!stopping) {
-		int client = accept(listen_fd, NULL, NULL);
+		struct pollfd pfd = {.fd = listen_fd, .events = POLLIN};
+		int ready = poll(&pfd, 1, 500);
+		int client;
 		pthread_t thread;
+		if (ready < 0) {
+			if (errno == EINTR || stopping)
+				continue;
+			log_message("poll failed: %s", strerror(errno));
+			break;
+		}
+		if (ready == 0)
+			continue;
+		client = accept4(listen_fd, NULL, NULL, SOCK_CLOEXEC);
 		if (client < 0) {
 			if (errno == EINTR || stopping)
 				continue;
@@ -2332,7 +2400,10 @@ int main(int argc, char **argv)
 		}
 		pthread_detach(thread);
 	}
-	listen_fd = -1;
+	if (listen_fd >= 0) {
+		close(listen_fd);
+		listen_fd = -1;
+	}
 	pthread_mutex_lock(&state.clients_lock);
 	while (state.clients != 0)
 		pthread_cond_wait(&state.clients_done, &state.clients_lock);
