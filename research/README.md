@@ -4,6 +4,7 @@ Quarantine for unpromoted experiments, investigations, and prototypes.
 Supported workflows under `firmware/` and `tools/` must never depend on files
 here.
 
+- [`bios-agent-automation-plan/`](bios-agent-automation-plan/README.md) — technical audit and 5-phase roadmap for autonomous BIOS tuning, live Ice Lake-SP IMC timings, pre-memory reset/rollback, OrangePi SPI+UART rig, and Stepping-0 bringup.
 - [`bios-flash-from-bmc/`](bios-flash-from-bmc/README.md) — hardware and firmware reconnaissance proving AST2500 has no SPI path to the host BIOS flash on IMB760.
 - [`bios-state-lab/`](bios-state-lab/README.md) — Linux CLI for building IFR registries, snapshotting EFI variables, evaluating static IFR conditions, and talking to `BiosStateLabBridgeDxe`.
 - [`bmc-flashing-lxflash/`](bmc-flashing-lxflash/README.md) — verified host-side `socflash_x64` BMC flashing procedure, timings, and non-interactive SSH pitfalls.
