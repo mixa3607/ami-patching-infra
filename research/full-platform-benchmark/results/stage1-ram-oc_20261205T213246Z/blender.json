@@ -1,0 +1,182 @@
+[
+  {
+    "timestamp": "2026-12-05T21:41:44.323625+00:00",
+    "blender_version": {
+      "version": "5.3.0",
+      "build_date": "2026-11-10",
+      "build_time": "01:31:18",
+      "build_commit_date": "2026-11-09",
+      "build_commit_time": "22:11",
+      "build_hash": "02f0899d78e3",
+      "label": "5.3.0",
+      "checksum": "dacb8264197a3f7fda6001285a5a506fc97ee943881261c2c3bd63c882f22e05"
+    },
+    "benchmark_launcher": {
+      "label": "3.3.0",
+      "checksum": "c52cd088936d7cd8fac9b72f0d14055744e5d4ddd40f85ba299892350c494515"
+    },
+    "benchmark_script": {
+      "label": "3.1.2",
+      "checksum": "2881a9f160a24ccd4282e43b861bd727e33562a4a230401343b590d10e890272"
+    },
+    "scene": {
+      "label": "monster",
+      "checksum": "8ff812a02f720433de1403dab447be9541eecca71cc919224a7790d017c1b2ce"
+    },
+    "system_info": {
+      "bitness": "64bit",
+      "machine": "x86_64",
+      "system": "Linux",
+      "dist_name": "Ubuntu",
+      "dist_version": "24.04",
+      "devices": [
+        {
+          "type": "CPU",
+          "name": "Genuine Intel CPU $0000%@"
+        }
+      ],
+      "num_cpu_sockets": 2,
+      "num_cpu_cores": 72,
+      "num_cpu_threads": 144
+    },
+    "device_info": {
+      "device_type": "CPU",
+      "compute_devices": [
+        {
+          "type": "CPU",
+          "name": "Genuine Intel CPU $0000%@"
+        }
+      ],
+      "num_cpu_threads": 144
+    },
+    "stats": {
+      "device_peak_memory": 639,
+      "number_of_samples": 278,
+      "time_for_samples": 30.051505,
+      "samples_per_minute": 555.0470766771914,
+      "total_render_time": 31.7317,
+      "render_time_no_sync": 30.0521,
+      "time_limit": 30
+    }
+  },
+  {
+    "timestamp": "2026-12-05T21:42:28.224942+00:00",
+    "blender_version": {
+      "version": "5.3.0",
+      "build_date": "2026-11-10",
+      "build_time": "01:31:18",
+      "build_commit_date": "2026-11-09",
+      "build_commit_time": "22:11",
+      "build_hash": "02f0899d78e3",
+      "label": "5.3.0",
+      "checksum": "dacb8264197a3f7fda6001285a5a506fc97ee943881261c2c3bd63c882f22e05"
+    },
+    "benchmark_launcher": {
+      "label": "3.3.0",
+      "checksum": "c52cd088936d7cd8fac9b72f0d14055744e5d4ddd40f85ba299892350c494515"
+    },
+    "benchmark_script": {
+      "label": "3.1.2",
+      "checksum": "2881a9f160a24ccd4282e43b861bd727e33562a4a230401343b590d10e890272"
+    },
+    "scene": {
+      "label": "junkshop",
+      "checksum": "f5515a21a1337b908212d8d76733530df83014464a24c585ab7b96000da0cdce"
+    },
+    "system_info": {
+      "bitness": "64bit",
+      "machine": "x86_64",
+      "system": "Linux",
+      "dist_name": "Ubuntu",
+      "dist_version": "24.04",
+      "devices": [
+        {
+          "type": "CPU",
+          "name": "Genuine Intel CPU $0000%@"
+        }
+      ],
+      "num_cpu_sockets": 2,
+      "num_cpu_cores": 72,
+      "num_cpu_threads": 144
+    },
+    "device_info": {
+      "device_type": "CPU",
+      "compute_devices": [
+        {
+          "type": "CPU",
+          "name": "Genuine Intel CPU $0000%@"
+        }
+      ],
+      "num_cpu_threads": 144
+    },
+    "stats": {
+      "device_peak_memory": 4761,
+      "number_of_samples": 213,
+      "time_for_samples": 30.285179,
+      "samples_per_minute": 421.98859052475797,
+      "total_render_time": 35.2169,
+      "render_time_no_sync": 30.2889,
+      "time_limit": 30
+    }
+  },
+  {
+    "timestamp": "2026-12-05T21:43:03.426765+00:00",
+    "blender_version": {
+      "version": "5.3.0",
+      "build_date": "2026-11-10",
+      "build_time": "01:31:18",
+      "build_commit_date": "2026-11-09",
+      "build_commit_time": "22:11",
+      "build_hash": "02f0899d78e3",
+      "label": "5.3.0",
+      "checksum": "dacb8264197a3f7fda6001285a5a506fc97ee943881261c2c3bd63c882f22e05"
+    },
+    "benchmark_launcher": {
+      "label": "3.3.0",
+      "checksum": "c52cd088936d7cd8fac9b72f0d14055744e5d4ddd40f85ba299892350c494515"
+    },
+    "benchmark_script": {
+      "label": "3.1.2",
+      "checksum": "2881a9f160a24ccd4282e43b861bd727e33562a4a230401343b590d10e890272"
+    },
+    "scene": {
+      "label": "classroom",
+      "checksum": "936f0a528f03eba291c67ea87743a0ebde58938fb87471b262721b89b46b875d"
+    },
+    "system_info": {
+      "bitness": "64bit",
+      "machine": "x86_64",
+      "system": "Linux",
+      "dist_name": "Ubuntu",
+      "dist_version": "24.04",
+      "devices": [
+        {
+          "type": "CPU",
+          "name": "Genuine Intel CPU $0000%@"
+        }
+      ],
+      "num_cpu_sockets": 2,
+      "num_cpu_cores": 72,
+      "num_cpu_threads": 144
+    },
+    "device_info": {
+      "device_type": "CPU",
+      "compute_devices": [
+        {
+          "type": "CPU",
+          "name": "Genuine Intel CPU $0000%@"
+        }
+      ],
+      "num_cpu_threads": 144
+    },
+    "stats": {
+      "device_peak_memory": 649,
+      "number_of_samples": 147,
+      "time_for_samples": 30.655546,
+      "samples_per_minute": 287.7130291530283,
+      "total_render_time": 31.2613,
+      "render_time_no_sync": 30.66,
+      "time_limit": 30
+    }
+  }
+]

@@ -1,0 +1,20 @@
+=== HEALTH SNAPSHOT: pre-run (2026-12-05T21:22:34Z) ===
+governor=powersave epp=balance_performance cpuidle=acpi_idle thp=always [madvise] never
+CPU0 (cpu0): 0x1fc=0x1a00a4005b 0x620=0x0818 0x774=0x80002408 | 0x64f=0x80840000 VR_HOT_log=0 VR_TDC_log=1 PROCHOT_log=0
+CPU1 (cpu36): 0x1fc=0x1a00a4005b 0x620=0x0818 0x774=0x80002408 | 0x64f=0x80800000 VR_HOT_log=0 VR_TDC_log=1 PROCHOT_log=0
+hwmon coretemp (hwmon1): Package id 0=42.0C
+hwmon coretemp (hwmon2): Package id 1=37.0C
+hwmon nct7802 (hwmon6): N/A=32.6C, N/A=37.2C, N/A=40.6C, N/A=33.0C, N/A=0.0C
+hwmon nct7802 (hwmon7): N/A=32.9C, N/A=39.6C, N/A=39.2C, N/A=33.0C, N/A=0.0C
+EDAC: CE=0 UE=0
+DMESG_MCE_LINES=0
+=== HEALTH SNAPSHOT: post-run (2026-12-05T21:26:18Z) ===
+governor=powersave epp=balance_performance cpuidle=acpi_idle thp=always [madvise] never
+CPU0 (cpu0): 0x1fc=0x1a00a4005b 0x620=0x0818 0x774=0x80002408 | 0x64f=0x81840000 VR_HOT_log=0 VR_TDC_log=1 PROCHOT_log=0
+CPU1 (cpu36): 0x1fc=0x1a00a4005b 0x620=0x0818 0x774=0x80002408 | 0x64f=0x81848080 VR_HOT_log=0 VR_TDC_log=1 PROCHOT_log=0
+hwmon coretemp (hwmon1): Package id 0=57.0C
+hwmon coretemp (hwmon2): Package id 1=54.0C
+hwmon nct7802 (hwmon6): N/A=33.5C, N/A=41.4C, N/A=53.6C, N/A=34.0C, N/A=0.0C
+hwmon nct7802 (hwmon7): N/A=33.8C, N/A=41.8C, N/A=44.5C, N/A=33.0C, N/A=0.0C
+EDAC: CE=0 UE=0
+DMESG_MCE_LINES=40

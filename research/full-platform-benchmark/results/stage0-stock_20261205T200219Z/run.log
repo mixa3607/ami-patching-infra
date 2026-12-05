@@ -1,0 +1,9 @@
+[20:02:19] Starting IMB760 benchmark suite: stage=stage0-stock mode=full out=/opt/bench/results/stage0-stock_20261205T200219Z
+[20:02:19] >>> [1/6] Intel MLC v3.12 (latency + bandwidth)
+[20:06:41] >>> [2/6] 7-Zip 23.01 (1T, 36T, 144T)
+[20:08:49] >>> [3/6] Valkey 7.2 (single-thread latency/throughput + 8 IO-threads throughput)
+[20:09:10] >>> [4/6] y-cruncher v0.8.7 (Pi 1b & 2.5b)
+[20:10:38] >>> [5/6] Blender Benchmark CLI 3.3.0 (Blender 5.3.0: monster, junkshop, classroom)
+[20:12:42] >>> [6/6] Geekbench 6.7.1 CPU
+[20:18:36] Fetching Geekbench 6 scores from https://browser.geekbench.com/v6/cpu/19562352
+[20:18:37] Finished suite! Output directory: /opt/bench/results/stage0-stock_20261205T200219Z

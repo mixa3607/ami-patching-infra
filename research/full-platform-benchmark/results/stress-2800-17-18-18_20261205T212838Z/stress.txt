@@ -1,0 +1,346 @@
+=== MLC 60s READ INTEGRITY (-X -d0 -R -I -t60) ===
+Intel(R) Memory Latency Checker - v3.12
+*** Data integrity check enabled *****
+Command line parameters: --loaded_latency -X -d0 -R -I -t60 
+
+Using buffer size of 100.000MiB/thread for reads and an additional 100.000MiB/thread for writes
+
+Measuring Loaded Latencies for the system
+Using only one thread from each core if Hyper-threading is enabled
+Using Read-only traffic type
+Inject	Latency	Bandwidth
+Delay	(ns)	MB/sec
+==========================
+ 00000	242.97	320215.2
+=== MLC 60s 1:1 READ+WRITE (-X -d0 -W5 -t60) ===
+Intel(R) Memory Latency Checker - v3.12
+Command line parameters: --loaded_latency -X -d0 -W5 -t60 
+
+Using buffer size of 100.000MiB/thread for reads and an additional 100.000MiB/thread for writes
+
+Measuring Loaded Latencies for the system
+Using only one thread from each core if Hyper-threading is enabled
+Inject	Latency	Bandwidth
+Delay	(ns)	MB/sec
+==========================
+ 00000	343.63	258620.5
+=== Y-CRUNCHER STRESS VT3 (64G, 60s) ===
+[22;32my-cruncher v0.8.7 Build 9547-gcc[01;37m
+
+Detecting Environment...
+
+Hardware Features:
+(*) Indicates it is used explicitly by y-cruncher.
+
+CPU Vendor:
+    AMD         = [01;31mNo[01;37m
+    Intel       = [01;32mYes[01;37m
+
+OS Features:
+  * 64-bit      = [01;32mYes[01;37m
+  * OS AVX      = [01;32mYes[01;37m
+  * OS AVX512   = [01;32mYes[01;37m
+
+Hardware Features:
+    MMX         = [01;32mYes[01;37m
+  * x64         = [01;32mYes[01;37m
+  * ABM         = [01;32mYes[01;37m
+    RDRAND      = [01;32mYes[01;37m
+    RDSEED      = [01;32mYes[01;37m
+  * BMI1        = [01;32mYes[01;37m
+  * BMI2        = [01;32mYes[01;37m
+  * ADX         = [01;32mYes[01;37m
+    PREFETCHW   = [01;32mYes[01;37m
+    PREFETCHWT1 = [01;31mNo[01;37m
+    RDPID       = [01;32mYes[01;37m
+    SERIALIZE   = [01;31mNo[01;37m
+    CLDEMOTE    = [01;31mNo[01;37m
+
+SIMD: 128-bit
+  * SSE         = [01;32mYes[01;37m
+  * SSE2        = [01;32mYes[01;37m
+  * SSE3        = [01;32mYes[01;37m
+  * SSSE3       = [01;32mYes[01;37m
+    SSE4a       = [01;31mNo[01;37m
+  * SSE4.1      = [01;32mYes[01;37m
+  * SSE4.2      = [01;32mYes[01;37m
+    PCLMULQDQ   = [01;32mYes[01;37m
+    AES         = [01;32mYes[01;37m
+    SHA         = [01;32mYes[01;37m
+    GFNI        = [01;32mYes[01;37m
+    SM3         = [01;31mNo[01;37m
+
+SIMD: 256-bit
+  * AVX             = [01;32mYes[01;37m
+    FMA4            = [01;31mNo[01;37m
+    XOP             = [01;31mNo[01;37m
+  * FMA3            = [01;32mYes[01;37m
+  * AVX2            = [01;32mYes[01;37m
+    VAES            = [01;32mYes[01;37m
+    VPCLMULQDQ      = [01;32mYes[01;37m
+  * AVX-GFNI        = [01;32mYes[01;37m
+    AVX-VNNI        = [01;31mNo[01;37m
+    AVX-VNNI_INT8   = [01;31mNo[01;37m
+    AVX-IFMA        = [01;31mNo[01;37m
+    AVX-NE-CONVERT  = [01;31mNo[01;37m
+    AVX-VNNI_INT16  = [01;31mNo[01;37m
+    SHA512          = [01;31mNo[01;37m
+    SM4             = [01;31mNo[01;37m
+
+SIMD: 512-bit
+  * AVX512-F                = [01;32mYes[01;37m
+    AVX512-CD               = [01;32mYes[01;37m
+    AVX512-PF               = [01;31mNo[01;37m
+    AVX512-ER               = [01;31mNo[01;37m
+  * AVX512-VL               = [01;32mYes[01;37m
+  * AVX512-BW               = [01;32mYes[01;37m
+  * AVX512-DQ               = [01;32mYes[01;37m
+    AVX512-VPOPCNTDQ        = [01;32mYes[01;37m
+    AVX512-4VNNIW           = [01;31mNo[01;37m
+    AVX512-4FMAPS           = [01;31mNo[01;37m
+  * AVX512-IFMA             = [01;32mYes[01;37m
+  * AVX512-VBMI             = [01;32mYes[01;37m
+    AVX512-VNNI             = [01;32mYes[01;37m
+  * AVX512-VBMI2            = [01;32mYes[01;37m
+    AVX512-BITALG           = [01;32mYes[01;37m
+    AVX512-VPCLMULQDQ       = [01;32mYes[01;37m
+    AVX512-VAES             = [01;32mYes[01;37m
+  * AVX512-GFNI             = [01;32mYes[01;37m
+    AVX512-BF16             = [01;31mNo[01;37m
+    AVX512-VP2INTERSECT     = [01;31mNo[01;37m
+    AVX512-FP16             = [01;31mNo[01;37m
+
+APX + AVX10:
+    APX-F           = [01;31mNo[01;37m
+    AVX10           = [01;31mNo[01;37m
+    AVX10/128       = [01;31mNo[01;37m
+    AVX10/256       = [01;31mNo[01;37m
+    AVX10/512       = [01;31mNo[01;37m
+
+AMX:
+    AMX-TILE        = [01;31mNo[01;37m
+    AMX-INT8        = [01;31mNo[01;37m
+    AMX-BF16        = [01;31mNo[01;37m
+    AMX-FP16        = [01;31mNo[01;37m
+    AMX-COMPLEX     = [01;31mNo[01;37m
+
+
+Auto-Selecting: 18-CNL ~ Shinoa
+
+/opt/bench/y-cruncher/Binaries/18-CNL ~ Shinoa
+
+
+[01;33mLaunching y-cruncher...
+[22;32m================================================================
+
+[01;37mRunning from console...
+
+[01;31m
+Insufficient permissions to set thread priority. Please retry as root.
+[01;37m[01;31m
+Further messages for this warning will be suppressed.
+[01;37m
+Checking processor/OS features...
+
+Required Features:
+[01;36m    x64, ABM, BMI1, BMI2, ADX,
+    SSE, SSE2, SSE3, SSSE3, SSE4.1, SSE4.2,
+    AVX, FMA3, AVX2,
+    AVX512-(F/CD/VL/BW/DQ/IFMA/VBMI)
+
+[01;37m
+
+Reading Hardware Topology...
+
+Logical Cores:
+    0-143
+
+Physical Cores:
+    0-71
+
+NUMA Node 0:
+    0-35 72-107
+NUMA Node 1:
+    36-71 108-143
+
+Scheduling Group 0:
+    0-143
+
+
+[01;35m
+Component Stress Tester
+
+[01;37m  1   Logical Cores:      [01;36m144[01;37m
+[01;37m  2   Memory:             [01;33m64.0 GiB[01;37m[01;37m  ( [01;36m 455 MiB[01;37m per thread )
+[01;37m  3   NUMA Mode:          [01;31mLocal - Memory allocated from local thread.[01;37m
+  4/5 Time Limit:         [01;32m60[01;37m seconds per test / [01;32m65[01;37m seconds total
+[01;37m  6   Stop on Error:      [01;32mEnabled[01;37m
+
+[01;37m 7/8  [22;32mEnable All Tests / Disable All Tests[01;37m
+[01;37m 9/10 [22;32mLoad/Save Configuration File[01;37m
+
+[01;37m  #  Tag   Test Name                   Mem/Thread  Component      CPU------Mem
+ 11  [22;31mBKT  [01;37m [22;36mBasecase + Karatsuba          [22;31mDisabled  [22;33mScalar Integer  [01;37m-|--------
+ 12  [22;31mBBP  [01;37m [22;36mBBP Digit Extraction          [22;31mDisabled  [22;33mAVX512 Float    [01;37m|---------
+ 13  [22;31mSFTv4[01;37m [22;36mSmall In-Cache FFTv4          [22;31mDisabled  [22;33mAVX512 Float    [01;37m-|--------
+ 14  [22;31mSNT  [01;37m [22;36mSmall In-Cache N63            [22;31mDisabled  [22;33mAVX512 Integer  [01;37m--|-------
+ 15  [22;31mSVT  [01;37m [22;36mSmall In-Cache VT3            [22;31mDisabled  [22;33mAVX512 Integer  [01;37m--|-------
+ 16  [22;31mFFTv4[01;37m [22;36mFast Fourier Transform (v4)   [22;31mDisabled  [22;33mAVX512 Float    [01;37m---------|
+ 17  [22;31mN63  [01;37m [22;36mClassic NTT (v2)              [22;31mDisabled  [22;33mAVX512 Integer  [01;37m-----|----
+ 18  [01;31mVT3  [01;37m [01;36mVector Transform (v3)         [01;32m 433 MiB  [01;33mAVX512 Integer  [01;37m------|---
+
+[01;37m  0   [01;32mStart Stress-Testing![01;37m
+
+
+Allocating Memory...
+[01;37m  Core   0:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core   1:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  37:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  36:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core   3:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core   2:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  39:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  38:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core   4:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core   5:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  41:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  40:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core   6:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core   7:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  42:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  44:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core   8:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core   9:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  43:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  45:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  10:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  11:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  46:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  12:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  47:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  13:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  49:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  14:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  48:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  15:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  50:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  16:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  17:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  51:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  52:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  18:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  19:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  53:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  54:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  20:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  21:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  55:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  56:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  22:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  23:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  57:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  58:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  24:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  25:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  59:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  60:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  26:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  27:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  61:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  62:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  28:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  29:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  63:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  64:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  30:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  31:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  65:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  66:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  32:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  33:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  67:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  68:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  34:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  35:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  70:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  69:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  72:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  73:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  71:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  108:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  75:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  74:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  109:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  110:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  76:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  77:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  111:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  112:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  78:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  79:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  113:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  114:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  81:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  82:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  115:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  116:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  80:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  83:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  117:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  118:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  84:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  85:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  119:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  120:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  86:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  88:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  121:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  122:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  87:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  89:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  123:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  124:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  90:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  91:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  125:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  126:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  92:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  93:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  127:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  128:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  94:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  95:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  129:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  130:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  96:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  97:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  131:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  132:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  98:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  99:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  133:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  100:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  134:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  101:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  135:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  103:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  102:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  136:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  137:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  104:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  105:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  138:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  139:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  106:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  107:  [01;32m 433 MiB[01;33m  node 0 (100%)
+[01;37m  Core  140:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  141:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  142:  [01;32m 433 MiB[01;33m  node 1 (100%)
+[01;37m  Core  143:  [01;32m 433 MiB[01;33m  node 1 (100%)
+
+[01;37mIteration: [01;33m0[01;37m[01;37m  Total Elapsed Time: [01;32m16.318 seconds  ( 0.272 minutes )[01;37m
+Running VT3:                                                                   [39;49mRunning VT3: [01;32mPassed[01;37m  Test Speed:  [01;36m4.67 * 10^10[01;37m  bits / sec                     [39;49m                                                                               [01;37mRunning VT3: [01;32mPassed[01;37m  Test Speed:  [01;36m4.67 * 10^10[01;37m  bits / sec[01;37m
+
+Test Finished. Waiting for threads to terminate...
+[39;49m
+[39;49m

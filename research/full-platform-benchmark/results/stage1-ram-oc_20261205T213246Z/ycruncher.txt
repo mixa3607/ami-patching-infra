@@ -1,0 +1,405 @@
+=== Y-CRUNCHER PI 1B ===
+[22;32my-cruncher v0.8.7 Build 9547-gcc[01;37m
+
+Detecting Environment...
+
+Hardware Features:
+(*) Indicates it is used explicitly by y-cruncher.
+
+CPU Vendor:
+    AMD         = [01;31mNo[01;37m
+    Intel       = [01;32mYes[01;37m
+
+OS Features:
+  * 64-bit      = [01;32mYes[01;37m
+  * OS AVX      = [01;32mYes[01;37m
+  * OS AVX512   = [01;32mYes[01;37m
+
+Hardware Features:
+    MMX         = [01;32mYes[01;37m
+  * x64         = [01;32mYes[01;37m
+  * ABM         = [01;32mYes[01;37m
+    RDRAND      = [01;32mYes[01;37m
+    RDSEED      = [01;32mYes[01;37m
+  * BMI1        = [01;32mYes[01;37m
+  * BMI2        = [01;32mYes[01;37m
+  * ADX         = [01;32mYes[01;37m
+    PREFETCHW   = [01;32mYes[01;37m
+    PREFETCHWT1 = [01;31mNo[01;37m
+    RDPID       = [01;32mYes[01;37m
+    SERIALIZE   = [01;31mNo[01;37m
+    CLDEMOTE    = [01;31mNo[01;37m
+
+SIMD: 128-bit
+  * SSE         = [01;32mYes[01;37m
+  * SSE2        = [01;32mYes[01;37m
+  * SSE3        = [01;32mYes[01;37m
+  * SSSE3       = [01;32mYes[01;37m
+    SSE4a       = [01;31mNo[01;37m
+  * SSE4.1      = [01;32mYes[01;37m
+  * SSE4.2      = [01;32mYes[01;37m
+    PCLMULQDQ   = [01;32mYes[01;37m
+    AES         = [01;32mYes[01;37m
+    SHA         = [01;32mYes[01;37m
+    GFNI        = [01;32mYes[01;37m
+    SM3         = [01;31mNo[01;37m
+
+SIMD: 256-bit
+  * AVX             = [01;32mYes[01;37m
+    FMA4            = [01;31mNo[01;37m
+    XOP             = [01;31mNo[01;37m
+  * FMA3            = [01;32mYes[01;37m
+  * AVX2            = [01;32mYes[01;37m
+    VAES            = [01;32mYes[01;37m
+    VPCLMULQDQ      = [01;32mYes[01;37m
+  * AVX-GFNI        = [01;32mYes[01;37m
+    AVX-VNNI        = [01;31mNo[01;37m
+    AVX-VNNI_INT8   = [01;31mNo[01;37m
+    AVX-IFMA        = [01;31mNo[01;37m
+    AVX-NE-CONVERT  = [01;31mNo[01;37m
+    AVX-VNNI_INT16  = [01;31mNo[01;37m
+    SHA512          = [01;31mNo[01;37m
+    SM4             = [01;31mNo[01;37m
+
+SIMD: 512-bit
+  * AVX512-F                = [01;32mYes[01;37m
+    AVX512-CD               = [01;32mYes[01;37m
+    AVX512-PF               = [01;31mNo[01;37m
+    AVX512-ER               = [01;31mNo[01;37m
+  * AVX512-VL               = [01;32mYes[01;37m
+  * AVX512-BW               = [01;32mYes[01;37m
+  * AVX512-DQ               = [01;32mYes[01;37m
+    AVX512-VPOPCNTDQ        = [01;32mYes[01;37m
+    AVX512-4VNNIW           = [01;31mNo[01;37m
+    AVX512-4FMAPS           = [01;31mNo[01;37m
+  * AVX512-IFMA             = [01;32mYes[01;37m
+  * AVX512-VBMI             = [01;32mYes[01;37m
+    AVX512-VNNI             = [01;32mYes[01;37m
+  * AVX512-VBMI2            = [01;32mYes[01;37m
+    AVX512-BITALG           = [01;32mYes[01;37m
+    AVX512-VPCLMULQDQ       = [01;32mYes[01;37m
+    AVX512-VAES             = [01;32mYes[01;37m
+  * AVX512-GFNI             = [01;32mYes[01;37m
+    AVX512-BF16             = [01;31mNo[01;37m
+    AVX512-VP2INTERSECT     = [01;31mNo[01;37m
+    AVX512-FP16             = [01;31mNo[01;37m
+
+APX + AVX10:
+    APX-F           = [01;31mNo[01;37m
+    AVX10           = [01;31mNo[01;37m
+    AVX10/128       = [01;31mNo[01;37m
+    AVX10/256       = [01;31mNo[01;37m
+    AVX10/512       = [01;31mNo[01;37m
+
+AMX:
+    AMX-TILE        = [01;31mNo[01;37m
+    AMX-INT8        = [01;31mNo[01;37m
+    AMX-BF16        = [01;31mNo[01;37m
+    AMX-FP16        = [01;31mNo[01;37m
+    AMX-COMPLEX     = [01;31mNo[01;37m
+
+
+Auto-Selecting: 18-CNL ~ Shinoa
+
+/opt/bench/y-cruncher/Binaries/18-CNL ~ Shinoa
+
+
+[01;33mLaunching y-cruncher...
+[22;32m================================================================
+
+[01;37mRunning from console...
+
+[01;31m
+Insufficient permissions to set thread priority. Please retry as root.
+[01;37m[01;31m
+Further messages for this warning will be suppressed.
+[01;37m
+Checking processor/OS features...
+
+Required Features:
+[01;36m    x64, ABM, BMI1, BMI2, ADX,
+    SSE, SSE2, SSE3, SSSE3, SSE4.1, SSE4.2,
+    AVX, FMA3, AVX2,
+    AVX512-(F/CD/VL/BW/DQ/IFMA/VBMI)
+
+[01;37m
+
+Reading Hardware Topology...
+
+Logical Cores:
+    0-143
+
+Physical Cores:
+    0-71
+
+NUMA Node 0:
+    0-35 72-107
+NUMA Node 1:
+    36-71 108-143
+
+Scheduling Group 0:
+    0-143
+
+
+
+[01;37mConstant:   [01;32mPi[01;37m
+[01;37mAlgorithm:  [01;33mChudnovsky (1988)[01;37m
+
+[01;37mDecimal Digits:       [01;32m1,000,000,000[01;37m
+[01;37mHexadecimal Digits:   [22;32m830,482,024[01;37m[22;31m (Disabled)
+
+[01;37mComputation Mode:     [01;31mRam Only[01;37m
+Multi-Threading:      [01;36mPush Pool  ->  [01;33m144[01;33m / [01;33m?[01;37m[39;49m / [01;31m144[01;32m  (all cores)[01;37m
+
+[01;37mStart Time: [01;33mSat Dec  5 21:39:37 2026[01;37m
+
+Working Memory...  [01;33mmmap...                                                     [39;49mWorking Memory...  [01;33mCommitting...                                               [39;49mWorking Memory...  [01;33mLocking...                                                  [39;49mWorking Memory...  [01;33mScanning...                                                 [39;49mWorking Memory...  [01;32m4.73 GiB[01;33m  (locked, spread: 99%/2)                           [39;49m                                                                               [01;37mWorking Memory...  [01;32m4.73 GiB[01;33m  (locked, spread: 99%/2)[01;37m
+Twiddle Tables...  [01;33mmmap...                                                     [39;49mTwiddle Tables...  [01;33mCommitting...                                               [39;49mTwiddle Tables...  [01;33mLocking...                                                  [39;49mTwiddle Tables...  [01;33mScanning...                                                 [39;49mTwiddle Tables...  [01;32m13.1 MiB[01;33m  (locked, spread: 100%/2)                          [39;49m                                                                               [01;37mTwiddle Tables...  [01;32m13.1 MiB[01;33m  (locked, spread: 100%/2)[01;37m
+
+Begin Computation:
+
+Series CommonP2B3...  70,513,681 terms  (Expansion Factor = 2.699)
+[01;37mSumming: [01;32m0% [01;35m( 6 )[01;31m A [01;33m( 4,283,411 )                                              [39;49m[01;37mSumming: [01;32m9% [01;35m( 5 )[01;31m A [01;33m( 96,722,681 )                                             [39;49m[01;37mSumming: [01;32m18% [01;35m( 4 )[01;31m E [01;34m -> [01;33m( 257,572,880 )                                       [39;49m[01;37mSumming: [01;32m18% [01;35m( 4 )[01;31m E [01;33m( 189,476,005 )                                           [39;49m[01;37mSumming: [01;32m28% [01;35m( 3 )[01;31m E [01;34m -> [01;33m( 282,583,320 )                                       [39;49m[01;37mSumming: [01;32m28% [01;35m( 3 )[01;31m E [01;33m( 282,583,340 )                                           [39;49m[01;37mSumming: [01;32m38% [01;35m( 2 )[01;31m E [01;34m -> [01;33m( 385,199,861 )                                       [39;49m[01;37mSumming: [01;32m38% [01;35m( 2 )[01;31m E [01;33m( 385,199,851 )                                           [39;49m[01;37mSumming: [01;32m52% [01;35m( 1 )[01;31m E [01;34m -> [01;33m( 526,036,938 )                                       [39;49m[01;37mSumming: [01;32m52% [01;35m( 1 )[01;31m E [01;33m( 526,036,923 )                                           [39;49m[01;37mSumming: [01;32m72% [01;35m( 0 )[01;31m E [01;34m -> [01;33m( 720,834,671 )                                       [39;49m[01;37mSumming: [01;32m72% [01;35m( 0 )[01;31m E [01;33m( 720,834,695 )                                           [39;49m                                                                               [39;49mTime:    [01;36m15.080 seconds  ( 0.251 minutes )[01;37m
+Large Division...
+[01;37mIterating: [01;31m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;36m 0M [01;33m( 154 )                                   [39;49m[01;37mIterating: [01;31m0[01;32m0[01;36m 0M [01;33m( 125,000,042 )                                               [39;49m[01;37mIterating: [01;31m0[01;36m 0M [01;33m( 250,000,065 )                                                [39;49m[01;37mIterating: [01;31m0[01;36m O1M [01;33m( 250,000,065 )                                               [39;49m[01;37mIterating: [01;36m 1M [01;33m( 500,000,092 )                                                 [39;49m[01;37mIterating: [01;36m 2M [01;33m( 500,000,092 )                                                 [39;49m                                                                               [39;49mTime:    [01;36m0.987 seconds  ( 0.016 minutes )[01;37m
+InvSqrt(10005)...
+[01;37mIterating: [01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;36m 0S [01;33m( 154 )                                   [39;49m[01;37mIterating: [01;32m0[01;32m0[01;36m O1M [01;33m( 125,000,042 )                                              [39;49m[01;37mIterating: [01;32m0[01;36m O1M [01;33m( 250,000,065 )                                               [39;49m[01;37mIterating: [01;36m O1M [01;33m( 500,000,092 )                                                [39;49m                                                                               [39;49mTime:    [01;36m0.631 seconds  ( 0.011 minutes )[01;37m
+Large Multiply...
+                                                                               [39;49mTime:    [01;36m0.439 seconds  ( 0.007 minutes )[01;37m
+
+[01;32mPi:  [01;33m17.136 seconds  ( 0.286 minutes )[01;37m
+
+Processing Hexadecimal Digits:
+                                                                               [39;49mTime:    [01;36m0.007 seconds  ( 0.000 minutes )[01;37m
+Base Converting:
+[01;37mSquaring...  [01;33m( 366 )                                                           [39;49m[01;37mSquaring...  [01;33m( 362,064,063 )                                                   [39;49m[01;37mConverting...  [01;32m- [01;33m( 517,996,618 )                                               [39;49m[01;37mConverting...  [01;32m*[01;34m -> [01;31m2 x [01;33m( 517,996,618 )                                        [39;49m                                                                               [39;49mTime:    [01;36m1.249 seconds  ( 0.021 minutes )[01;37m
+Processing Decimal Digits:
+                                                                               [39;49mTime:    [01;36m0.019 seconds  ( 0.000 minutes )[01;37m
+
+[01;37mStart Time: [01;33mSat Dec  5 21:39:37 2026[01;37m
+[01;37mEnd Time:   [01;33mSat Dec  5 21:39:57 2026[01;37m
+
+[01;32mTotal Computation Time:     [01;33m18.385 seconds  ( 0.306 minutes )[01;37m
+[01;32mStart-to-End Wall Time:     [01;33m20.199 seconds  ( 0.337 minutes )[01;37m
+[01;37m
+[01;37mCPU Utilization:        [01;33m11582.41 %[01;37m  +  [01;35m124.99 % kernel overhead
+[01;37mMulti-core Efficiency:  [01;33m   80.43 %[01;37m  +  [01;35m  0.87 % kernel overhead
+[01;37m
+Last Decimal Digits:  [01;32mPi[01;37m
+[01;33m6434543524 2766553567 4357021939 6394581990 5483278746 [01;37m :  [01;32m999,999,950
+[01;33m7139868209 3196353628 2046127557 1517139511 5275045519 [01;37m :  [01;32m1,000,000,000
+[01;37m
+Spot Check: [01;32mGood through 1,000,000,000
+[01;37m
+[22;36mProgram:              y-cruncher v0.8.7 Build 9547-icx
+Tuning Profile:       Linux/18-CNL ~ Shinoa => Miyuki (20241023)
+Processor(s):         Genuine Intel(R) CPU $0000%@
+Topology:             144 threads / 72 cores / 2 sockets / 2 NUMA nodes
+Usable Memory:        270,049,538,048 ( 252 GiB)
+Est. CPU Frequency:   2,988,310,919[22;36m Hz
+[01;37m
+[01;32mValidation File: [01;35mPi - 20261205-213958.txt
+[01;37m[39;49m
+[39;49m=== Y-CRUNCHER PI 2.5B ===
+[22;32my-cruncher v0.8.7 Build 9547-gcc[01;37m
+
+Detecting Environment...
+
+Hardware Features:
+(*) Indicates it is used explicitly by y-cruncher.
+
+CPU Vendor:
+    AMD         = [01;31mNo[01;37m
+    Intel       = [01;32mYes[01;37m
+
+OS Features:
+  * 64-bit      = [01;32mYes[01;37m
+  * OS AVX      = [01;32mYes[01;37m
+  * OS AVX512   = [01;32mYes[01;37m
+
+Hardware Features:
+    MMX         = [01;32mYes[01;37m
+  * x64         = [01;32mYes[01;37m
+  * ABM         = [01;32mYes[01;37m
+    RDRAND      = [01;32mYes[01;37m
+    RDSEED      = [01;32mYes[01;37m
+  * BMI1        = [01;32mYes[01;37m
+  * BMI2        = [01;32mYes[01;37m
+  * ADX         = [01;32mYes[01;37m
+    PREFETCHW   = [01;32mYes[01;37m
+    PREFETCHWT1 = [01;31mNo[01;37m
+    RDPID       = [01;32mYes[01;37m
+    SERIALIZE   = [01;31mNo[01;37m
+    CLDEMOTE    = [01;31mNo[01;37m
+
+SIMD: 128-bit
+  * SSE         = [01;32mYes[01;37m
+  * SSE2        = [01;32mYes[01;37m
+  * SSE3        = [01;32mYes[01;37m
+  * SSSE3       = [01;32mYes[01;37m
+    SSE4a       = [01;31mNo[01;37m
+  * SSE4.1      = [01;32mYes[01;37m
+  * SSE4.2      = [01;32mYes[01;37m
+    PCLMULQDQ   = [01;32mYes[01;37m
+    AES         = [01;32mYes[01;37m
+    SHA         = [01;32mYes[01;37m
+    GFNI        = [01;32mYes[01;37m
+    SM3         = [01;31mNo[01;37m
+
+SIMD: 256-bit
+  * AVX             = [01;32mYes[01;37m
+    FMA4            = [01;31mNo[01;37m
+    XOP             = [01;31mNo[01;37m
+  * FMA3            = [01;32mYes[01;37m
+  * AVX2            = [01;32mYes[01;37m
+    VAES            = [01;32mYes[01;37m
+    VPCLMULQDQ      = [01;32mYes[01;37m
+  * AVX-GFNI        = [01;32mYes[01;37m
+    AVX-VNNI        = [01;31mNo[01;37m
+    AVX-VNNI_INT8   = [01;31mNo[01;37m
+    AVX-IFMA        = [01;31mNo[01;37m
+    AVX-NE-CONVERT  = [01;31mNo[01;37m
+    AVX-VNNI_INT16  = [01;31mNo[01;37m
+    SHA512          = [01;31mNo[01;37m
+    SM4             = [01;31mNo[01;37m
+
+SIMD: 512-bit
+  * AVX512-F                = [01;32mYes[01;37m
+    AVX512-CD               = [01;32mYes[01;37m
+    AVX512-PF               = [01;31mNo[01;37m
+    AVX512-ER               = [01;31mNo[01;37m
+  * AVX512-VL               = [01;32mYes[01;37m
+  * AVX512-BW               = [01;32mYes[01;37m
+  * AVX512-DQ               = [01;32mYes[01;37m
+    AVX512-VPOPCNTDQ        = [01;32mYes[01;37m
+    AVX512-4VNNIW           = [01;31mNo[01;37m
+    AVX512-4FMAPS           = [01;31mNo[01;37m
+  * AVX512-IFMA             = [01;32mYes[01;37m
+  * AVX512-VBMI             = [01;32mYes[01;37m
+    AVX512-VNNI             = [01;32mYes[01;37m
+  * AVX512-VBMI2            = [01;32mYes[01;37m
+    AVX512-BITALG           = [01;32mYes[01;37m
+    AVX512-VPCLMULQDQ       = [01;32mYes[01;37m
+    AVX512-VAES             = [01;32mYes[01;37m
+  * AVX512-GFNI             = [01;32mYes[01;37m
+    AVX512-BF16             = [01;31mNo[01;37m
+    AVX512-VP2INTERSECT     = [01;31mNo[01;37m
+    AVX512-FP16             = [01;31mNo[01;37m
+
+APX + AVX10:
+    APX-F           = [01;31mNo[01;37m
+    AVX10           = [01;31mNo[01;37m
+    AVX10/128       = [01;31mNo[01;37m
+    AVX10/256       = [01;31mNo[01;37m
+    AVX10/512       = [01;31mNo[01;37m
+
+AMX:
+    AMX-TILE        = [01;31mNo[01;37m
+    AMX-INT8        = [01;31mNo[01;37m
+    AMX-BF16        = [01;31mNo[01;37m
+    AMX-FP16        = [01;31mNo[01;37m
+    AMX-COMPLEX     = [01;31mNo[01;37m
+
+
+Auto-Selecting: 18-CNL ~ Shinoa
+
+/opt/bench/y-cruncher/Binaries/18-CNL ~ Shinoa
+
+
+[01;33mLaunching y-cruncher...
+[22;32m================================================================
+
+[01;37mRunning from console...
+
+[01;31m
+Insufficient permissions to set thread priority. Please retry as root.
+[01;37m[01;31m
+Further messages for this warning will be suppressed.
+[01;37m
+Checking processor/OS features...
+
+Required Features:
+[01;36m    x64, ABM, BMI1, BMI2, ADX,
+    SSE, SSE2, SSE3, SSSE3, SSE4.1, SSE4.2,
+    AVX, FMA3, AVX2,
+    AVX512-(F/CD/VL/BW/DQ/IFMA/VBMI)
+
+[01;37m
+
+Reading Hardware Topology...
+
+Logical Cores:
+    0-143
+
+Physical Cores:
+    0-71
+
+NUMA Node 0:
+    0-35 72-107
+NUMA Node 1:
+    36-71 108-143
+
+Scheduling Group 0:
+    0-143
+
+
+
+[01;37mConstant:   [01;32mPi[01;37m
+[01;37mAlgorithm:  [01;33mChudnovsky (1988)[01;37m
+
+[01;37mDecimal Digits:       [01;32m2,500,000,000[01;37m
+[01;37mHexadecimal Digits:   [22;32m2,076,205,060[01;37m[22;31m (Disabled)
+
+[01;37mComputation Mode:     [01;31mRam Only[01;37m
+Multi-Threading:      [01;36mPush Pool  ->  [01;33m144[01;33m / [01;33m?[01;37m[39;49m / [01;31m144[01;32m  (all cores)[01;37m
+
+[01;37mStart Time: [01;33mSat Dec  5 21:40:03 2026[01;37m
+
+Working Memory...  [01;33mmmap...                                                     [39;49mWorking Memory...  [01;33mCommitting...                                               [39;49mWorking Memory...  [01;33mLocking...                                                  [39;49mWorking Memory...  [01;33mScanning...                                                 [39;49mWorking Memory...  [01;32m11.0 GiB[01;33m  (locked, spread: 99%/2)                           [39;49m                                                                               [01;37mWorking Memory...  [01;32m11.0 GiB[01;33m  (locked, spread: 99%/2)[01;37m
+Twiddle Tables...  [01;33mmmap...                                                     [39;49mTwiddle Tables...  [01;33mCommitting...                                               [39;49mTwiddle Tables...  [01;33mLocking...                                                  [39;49mTwiddle Tables...  [01;33mScanning...                                                 [39;49mTwiddle Tables...  [01;32m13.1 MiB[01;33m  (locked, spread: 100%/2)                          [39;49m                                                                               [01;37mTwiddle Tables...  [01;32m13.1 MiB[01;33m  (locked, spread: 100%/2)[01;37m
+
+Begin Computation:
+
+Series CommonP2B3...  176,284,185 terms  (Expansion Factor = 2.784)
+[01;37mSumming: [01;32m1% [01;35m( 9 )[01;31m A [01;34m -> [01;33m( 257,572,869 )                                        [39;49m[01;37mSumming: [01;32m1% [01;35m( 9 )[01;31m A [01;33m( 27,120,404 )                                             [39;49m[01;37mSumming: [01;32m4% [01;35m( 8 )[01;31m A [01;33m( 116,782,954 )                                            [39;49m[01;37mSumming: [01;32m8% [01;35m( 7 )[01;31m E [01;34m -> [01;33m( 257,572,890 )                                        [39;49m[01;37mSumming: [01;32m8% [01;35m( 7 )[01;31m E [01;33m( 206,553,624 )                                            [39;49m[01;37mSumming: [01;32m11% [01;35m( 6 )[01;31m E [01;34m -> [01;33m( 296,437,014 )                                       [39;49m[01;37mSumming: [01;32m11% [01;35m( 6 )[01;31m E [01;33m( 296,437,039 )                                           [39;49m[01;37mSumming: [01;32m16% [01;35m( 5 )[01;31m E [01;34m -> [01;33m( 400,028,767 )                                       [39;49m[01;37mSumming: [01;32m16% [01;35m( 5 )[01;31m E [01;33m( 400,028,753 )                                           [39;49m[01;37mSumming: [01;32m21% [01;35m( 4 )[01;31m E [01;34m -> [01;33m( 540,083,736 )                                       [39;49m[01;37mSumming: [01;32m21% [01;35m( 4 )[01;31m E [01;33m( 540,083,762 )                                           [39;49m[01;37mSumming: [01;32m29% [01;35m( 3 )[01;31m E [01;34m -> [01;33m( 729,691,605 )                                       [39;49m[01;37mSumming: [01;32m29% [01;35m( 3 )[01;31m E [01;33m( 729,691,643 )                                           [39;49m[01;37mSumming: [01;32m39% [01;35m( 2 )[01;31m E [01;34m -> [01;33m( 986,928,945 )                                       [39;49m[01;37mSumming: [01;32m39% [01;35m( 2 )[01;31m E [01;33m( 986,928,931 )                                           [39;49m[01;37mSumming: [01;32m53% [01;35m( 1 )[01;31m E [01;34m -> [01;33m( 1,337,191,667 )                                     [39;49m[01;37mSumming: [01;32m53% [01;35m( 1 )[01;31m E [01;33m( 1,337,191,675 )                                         [39;49m[01;37mSumming: [01;32m72% [01;35m( 0 )[01;31m E [01;34m -> [01;33m( 1,817,723,649 )                                     [39;49m[01;37mSumming: [01;32m72% [01;35m( 0 )[01;31m E [01;33m( 1,817,723,689 )                                         [39;49m                                                                               [39;49mTime:    [01;36m43.149 seconds  ( 0.719 minutes )[01;37m
+Large Division...
+[01;37mIterating: [01;31m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;36m 0M [01;33m( 173 )                                  [39;49m[01;37mIterating: [01;31m0[01;32m0[01;32m0[01;32m0[01;36m O1M [01;33m( 78,125,038 )                                             [39;49m[01;37mIterating: [01;31m0[01;32m0[01;36m 0M [01;33m( 312,500,038 )                                               [39;49m[01;37mIterating: [01;31m0[01;32m0[01;36m O1M [01;33m( 312,500,038 )                                              [39;49m[01;37mIterating: [01;31m0[01;36m O1M [01;33m( 625,000,057 )                                               [39;49m[01;37mIterating: [01;36m 1M [01;33m( 1,250,000,094 )                                               [39;49m[01;37mIterating: [01;36m 2M [01;33m( 1,250,000,094 )                                               [39;49m                                                                               [39;49mTime:    [01;36m2.260 seconds  ( 0.038 minutes )[01;37m
+InvSqrt(10005)...
+[01;37mIterating: [01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;32m0[01;36m 0S [01;33m( 173 )                                  [39;49m[01;37mIterating: [01;32m0[01;32m0[01;32m0[01;36m 0S [01;33m( 156,250,038 )                                              [39;49m[01;37mIterating: [01;32m0[01;32m0[01;36m O1M [01;33m( 312,500,038 )                                              [39;49m[01;37mIterating: [01;32m0[01;36m O1M [01;33m( 625,000,057 )                                               [39;49m[01;37mIterating: [01;36m 0S [01;33m( 1,250,000,094 )                                               [39;49m[01;37mIterating: [01;36m O1M [01;33m( 1,250,000,094 )                                              [39;49m                                                                               [39;49mTime:    [01;36m1.502 seconds  ( 0.025 minutes )[01;37m
+Large Multiply...
+                                                                               [39;49mTime:    [01;36m1.033 seconds  ( 0.017 minutes )[01;37m
+
+[01;32mPi:  [01;33m47.945 seconds  ( 0.799 minutes )[01;37m
+
+Processing Hexadecimal Digits:
+                                                                               [39;49mTime:    [01;36m0.020 seconds  ( 0.000 minutes )[01;37m
+Base Converting:
+[01;37mSquaring...  [01;33m( 231 )                                                           [39;49m[01;37mSquaring...  [01;33m( 445,617,294 )                                                   [39;49m[01;37mSquaring...  [01;33m( 891,234,588 )                                                   [39;49m[01;37mConverting...  [01;32m- [01;33m( 1,275,068,485 )                                             [39;49m[01;37mConverting...  [01;32m*[01;34m -> [01;31m2 x [01;33m( 1,275,068,485 )                                      [39;49m                                                                               [39;49mTime:    [01;36m3.539 seconds  ( 0.059 minutes )[01;37m
+Processing Decimal Digits:
+                                                                               [39;49mTime:    [01;36m0.032 seconds  ( 0.001 minutes )[01;37m
+
+[01;37mStart Time: [01;33mSat Dec  5 21:40:03 2026[01;37m
+[01;37mEnd Time:   [01;33mSat Dec  5 21:40:57 2026[01;37m
+
+[01;32mTotal Computation Time:     [01;33m51.483 seconds  ( 0.858 minutes )[01;37m
+[01;32mStart-to-End Wall Time:     [01;33m54.074 seconds  ( 0.901 minutes )[01;37m
+[01;37m
+[01;37mCPU Utilization:        [01;33m11902.35 %[01;37m  +  [01;35m 92.65 % kernel overhead
+[01;37mMulti-core Efficiency:  [01;33m   82.66 %[01;37m  +  [01;35m  0.64 % kernel overhead
+[01;37m
+Last Decimal Digits:  [01;32mPi[01;37m
+[01;33m0917027898 3554136437 7123165188 3528593128 0032489094 [01;37m :  [01;32m2,499,999,950
+[01;33m9228502005 4677489552 2459688725 5242233502 7255998083 [01;37m :  [01;32m2,500,000,000
+[01;37m
+Spot Check: [01;32mGood through 2,500,000,000
+[01;37m
+[22;36mProgram:              y-cruncher v0.8.7 Build 9547-icx
+Tuning Profile:       Linux/18-CNL ~ Shinoa => Miyuki (20241023)
+Processor(s):         Genuine Intel(R) CPU $0000%@
+Topology:             144 threads / 72 cores / 2 sockets / 2 NUMA nodes
+Usable Memory:        270,049,538,048 ( 252 GiB)
+Est. CPU Frequency:   2,988,334,812[22;36m Hz
+[01;37m
+[01;32mValidation File: [01;35mPi - 20261205-214059.txt
+[01;37m[39;49m
+[39;49m

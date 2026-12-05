@@ -1,0 +1,82 @@
+=== 7-ZIP 1T (-mmt=1) ===
+
+7-Zip 23.01 (x64) : Copyright (c) 1999-2023 Igor Pavlov : 2023-06-20
+ 64-bit locale=en_US.UTF-8 Threads:144 OPEN_MAX:1024
+
+ mt=1
+Compiler: 13.2.0 GCC 13.2.0: SSE2
+Linux : 6.8.0-142-generic : #142-Ubuntu SMP PREEMPT_DYNAMIC Wed Sep  2 14:24:27 UTC 2026 : x86_64
+PageSize:4KB THP:madvise hwcap:6 hwcap2:2
+Genuine Intel(R) CPU $0000%@ (606A5) 
+
+1T CPU Freq (MHz):  2986  2988  2987  2988  2987  2988  2988
+
+RAM size:  257539 MB,  # CPU hardware threads: 144
+RAM usage:    437 MB,  # Benchmark threads:      1
+
+                       Compressing  |                  Decompressing
+Dict     Speed Usage    R/U Rating  |      Speed Usage    R/U Rating
+         KiB/s     %   MIPS   MIPS  |      KiB/s     %   MIPS   MIPS
+
+22:       6615   100   6424   6435  |      39239   100   3349   3350
+23:       6006   100   6140   6120  |      39025   100   3376   3378
+24:       5237   100   5614   5631  |      38739   100   3401   3401
+25:       4646   100   5302   5305  |      38272   100   3406   3407
+----------------------------------  | ------------------------------
+Avr:      5626   100   5870   5873  |      38819   100   3383   3384
+Tot:             100   4627   4628
+=== 7-ZIP 36T (-mmt=36) ===
+
+7-Zip 23.01 (x64) : Copyright (c) 1999-2023 Igor Pavlov : 2023-06-20
+ 64-bit locale=en_US.UTF-8 Threads:144 OPEN_MAX:1024
+
+ mt=36
+Compiler: 13.2.0 GCC 13.2.0: SSE2
+Linux : 6.8.0-142-generic : #142-Ubuntu SMP PREEMPT_DYNAMIC Wed Sep  2 14:24:27 UTC 2026 : x86_64
+PageSize:4KB THP:madvise hwcap:6 hwcap2:2
+Genuine Intel(R) CPU $0000%@ (606A5) 
+
+1T CPU Freq (MHz):  1594  2190  2190  2190  2190  2190  2420
+36T CPU Freq (MHz): 3563% 2102   3507% 2144  
+
+RAM size:  257539 MB,  # CPU hardware threads: 144
+RAM usage:   8009 MB,  # Benchmark threads:     36
+
+                       Compressing  |                  Decompressing
+Dict     Speed Usage    R/U Rating  |      Speed Usage    R/U Rating
+         KiB/s     %   MIPS   MIPS  |      KiB/s     %   MIPS   MIPS
+
+22:     140817  2803   4888 136987  |    1144759  3263   2991  97596
+23:     129511  2747   4804 131956  |    1137317  3162   3111  98393
+24:     137471  2838   5208 147809  |    1118458  3014   3257  98139
+25:     145933  3102   5372 166621  |    1019300  2916   3110  90688
+----------------------------------  | ------------------------------
+Avr:    138433  2872   5068 145843  |    1104958  3089   3117  96204
+Tot:            2981   4093 121024
+=== 7-ZIP ALL THREADS (144T) ===
+
+7-Zip 23.01 (x64) : Copyright (c) 1999-2023 Igor Pavlov : 2023-06-20
+ 64-bit locale=en_US.UTF-8 Threads:144 OPEN_MAX:1024
+
+Compiler: 13.2.0 GCC 13.2.0: SSE2
+Linux : 6.8.0-142-generic : #142-Ubuntu SMP PREEMPT_DYNAMIC Wed Sep  2 14:24:27 UTC 2026 : x86_64
+PageSize:4KB THP:madvise hwcap:6 hwcap2:2
+Genuine Intel(R) CPU $0000%@ (606A5) 
+
+1T CPU Freq (MHz):  1724  2988  2987  2988  2988  2988  2988
+72T CPU Freq (MHz): 6267% 2094   6275% 2175  
+
+RAM size:  257539 MB,  # CPU hardware threads: 144
+RAM usage:  32038 MB,  # Benchmark threads:    144
+
+                       Compressing  |                  Decompressing
+Dict     Speed Usage    R/U Rating  |      Speed Usage    R/U Rating
+         KiB/s     %   MIPS   MIPS  |      KiB/s     %   MIPS   MIPS
+
+22:     352919 12508   2745 343320  |    3682846 13370   2349 314015
+23:     306592 10202   3062 312381  |    3839256 14156   2346 332140
+24:     264457 10090   2818 284345  |    2614016  9105   2519 229364
+25:     260707 10545   2823 297666  |    2707956  9614   2506 240928
+----------------------------------  | ------------------------------
+Avr:    296169 10836   2862 309428  |    3211019 11561   2430 279112
+Tot:           11199   2646 294270

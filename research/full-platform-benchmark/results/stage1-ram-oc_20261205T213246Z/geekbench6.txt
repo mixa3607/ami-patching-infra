@@ -1,0 +1,84 @@
+Geekbench 6.7.1 : https://www.geekbench.com/
+
+Geekbench 6 requires an active internet connection and automatically uploads 
+benchmark results to the Geekbench Browser.
+
+Upgrade to Geekbench 6 Pro to enable offline use and unlock other features:
+
+  https://store.primatelabs.com/v6
+
+Enter your Geekbench 6 Pro license using the following command line:
+
+  geekbench6 --unlock <email> <key>
+
+System Information
+  Operating System              Ubuntu 24.04.4 LTS
+  Kernel                        Linux 6.8.0-142-generic x86_64
+  Model                         Intel Corporation WHITLEY
+  Motherboard                   Intel Corporation WHITLEY
+  BIOS                          American Megatrends International, LLC.; patched by mixa3607 IMB760 V1.00; patch phase3-hobfix
+
+CPU Information
+  Name                          Genuine Intel(R) CPU $0000%@
+  Topology                      2 Processors, 72 Cores, 144 Threads
+  Identifier                    GenuineIntel Family 6 Model 106 Stepping 5
+  Base Frequency                3.60 GHz
+  L1 Instruction Cache          32.0 KB x 36
+  L1 Data Cache                 48.0 KB x 36
+  L2 Cache                      1.25 MB x 36
+  L3 Cache                      54.0 MB
+  Instruction Sets              sse2 sse3 pclmul fma3 sse41 aesni avx avx2 avx512-f avx512-dq shani avx512-bw avx512-vl vaes avx512-vnni
+
+Memory Information
+  Size                          252 GB
+
+
+Single-Core
+  Running File Compression
+  Running Navigation
+  Running HTML5 Browser
+  Running PDF Renderer
+  Running Photo Library
+  Running Clang
+  Running Text Processing
+  Running Asset Compression
+  Running Object Detection
+  Running Background Blur
+  Running Horizon Detection
+  Running Object Remover
+  Running HDR
+  Running Photo Filter
+  Running Ray Tracer
+  Running Structure from Motion
+
+Multi-Core
+  Running File Compression
+  Running Navigation
+  Running HTML5 Browser
+  Running PDF Renderer
+  Running Photo Library
+  Running Clang
+  Running Text Processing
+  Running Asset Compression
+  Running Object Detection
+  Running Background Blur
+  Running Horizon Detection
+  Running Object Remover
+  Running HDR
+  Running Photo Filter
+  Running Ray Tracer
+  Running Structure from Motion
+
+
+Uploading results to the Geekbench Browser. This could take a minute or two 
+depending on the speed of your internet connection.
+
+Upload succeeded. Visit the following link and view your results online:
+
+  https://browser.geekbench.com/v6/cpu/19562619
+
+Visit the following link and add this result to your profile:
+
+  https://browser.geekbench.com/v6/cpu/19562619/claim?key=REDACTED
+
+Parse error: [Errno 2] No such file or directory: '/opt/bench/results/stage1-ram-oc_20261205T213246Z/geekbench6.html'
