@@ -150,8 +150,250 @@ window.addEventListener('load', () => {
         }
     };
     postButton.addEventListener('click', () => {
+        vmediaPanel.classList.remove('imb760_open');
         postPanel.classList.toggle('imb760_open');
         if (postPanel.classList.contains('imb760_open')) refreshPostCodes();
     });
     postRefresh.addEventListener('click', refreshPostCodes);
+
+    /* Virtual Media toolbar button & panel */
+    const vmediaButton = document.createElement('input');
+    vmediaButton.type = 'image';
+    vmediaButton.id = 'imb760_vmedia_button';
+    vmediaButton.src = 'app/images/media.svg';
+    vmediaButton.alt = 'Virtual Media';
+    vmediaButton.title = 'Virtual Media (CD / Hard Disk)';
+    vmediaButton.className = 'noVNC_button';
+
+    const vmediaPanel = document.createElement('section');
+    vmediaPanel.id = 'imb760_vmedia_panel';
+    const vmediaHeader = document.createElement('div');
+    vmediaHeader.className = 'imb760_vm_header';
+    const vmediaTitle = document.createElement('strong');
+    vmediaTitle.textContent = 'Virtual Media (Native iUSB)';
+    const vmediaRefreshBtn = document.createElement('button');
+    vmediaRefreshBtn.type = 'button';
+    vmediaRefreshBtn.textContent = 'Refresh';
+    vmediaHeader.append(vmediaTitle, vmediaRefreshBtn);
+
+    const vmediaNotice = document.createElement('p');
+    vmediaNotice.className = 'imb760_vm_notice';
+    vmediaPanel.append(vmediaHeader, vmediaNotice);
+
+    const formatBytes = (bytes) => {
+        if (!bytes) return '0 B';
+        const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
+        let value = bytes;
+        let idx = 0;
+        while (value >= 1024 && idx < units.length - 1) {
+            value /= 1024;
+            idx++;
+        }
+        return `${value.toFixed(idx === 0 ? 0 : 1)} ${units[idx]}`;
+    };
+
+    const driveCards = {};
+    const buildDriveCard = (driveKey, title, placeholder) => {
+        const card = document.createElement('div');
+        card.className = 'imb760_vm_card';
+
+        const head = document.createElement('div');
+        head.className = 'imb760_vm_card_head';
+        const h = document.createElement('strong');
+        h.textContent = title;
+        const badge = document.createElement('span');
+        badge.className = 'imb760_vm_badge';
+        badge.textContent = 'Empty';
+        head.append(h, badge);
+
+        const meta = document.createElement('div');
+        meta.className = 'imb760_vm_meta';
+
+        const urlRow = document.createElement('div');
+        urlRow.className = 'imb760_vm_row';
+        const urlInput = document.createElement('input');
+        urlInput.type = 'text';
+        urlInput.placeholder = placeholder;
+        const mountBtn = document.createElement('button');
+        mountBtn.type = 'button';
+        mountBtn.textContent = 'Mount';
+        const ejectBtn = document.createElement('button');
+        ejectBtn.type = 'button';
+        ejectBtn.textContent = 'Eject';
+        ejectBtn.disabled = true;
+        urlRow.append(urlInput, mountBtn, ejectBtn);
+
+        let rwCheck = null;
+        let rwRow = null;
+        if (driveKey === 'hd') {
+            rwRow = document.createElement('label');
+            rwRow.className = 'imb760_vm_check';
+            rwCheck = document.createElement('input');
+            rwCheck.type = 'checkbox';
+            rwRow.append(rwCheck, document.createTextNode(' Allow write (local/uploaded HD only)'));
+        }
+
+        const uploadRow = document.createElement('div');
+        uploadRow.className = 'imb760_vm_row';
+        const fileInput = document.createElement('input');
+        fileInput.type = 'file';
+        const uploadBtn = document.createElement('button');
+        uploadBtn.type = 'button';
+        uploadBtn.textContent = 'Upload ≤32 MiB';
+        uploadRow.append(fileInput, uploadBtn);
+
+        card.append(head, meta, urlRow);
+        if (rwRow) card.append(rwRow);
+        card.append(uploadRow);
+        vmediaPanel.append(card);
+
+        const setBusy = (busy) => {
+            mountBtn.disabled = busy;
+            uploadBtn.disabled = busy;
+            if (busy) ejectBtn.disabled = true;
+        };
+
+        mountBtn.addEventListener('click', async () => {
+            const source = urlInput.value.trim();
+            if (!source) {
+                vmediaNotice.textContent = `Enter an http:// URL or /path for ${title}.`;
+                return;
+            }
+            setBusy(true);
+            vmediaNotice.textContent = `Mounting ${title}...`;
+            try {
+                const params = new URLSearchParams({
+                    drive: driveKey,
+                    source,
+                    readonly: (rwCheck && rwCheck.checked) ? '0' : '1',
+                });
+                const res = await fetch('/vmedia/mount', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: params.toString(),
+                    cache: 'no-store',
+                });
+                const data = await res.json();
+                if (!res.ok) throw Error(data.error || `HTTP ${res.status}`);
+                vmediaNotice.textContent = `${title} mounted.`;
+                renderVmediaStatus(data);
+            } catch (err) {
+                vmediaNotice.textContent = `Mount error: ${err.message}`;
+                await refreshVmedia();
+            } finally {
+                setBusy(false);
+            }
+        });
+
+        ejectBtn.addEventListener('click', async () => {
+            setBusy(true);
+            vmediaNotice.textContent = `Ejecting ${title}...`;
+            try {
+                const params = new URLSearchParams({ drive: driveKey });
+                const res = await fetch('/vmedia/unmount', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: params.toString(),
+                    cache: 'no-store',
+                });
+                const data = await res.json();
+                if (!res.ok) throw Error(data.error || `HTTP ${res.status}`);
+                vmediaNotice.textContent = `${title} ejected.`;
+                renderVmediaStatus(data);
+            } catch (err) {
+                vmediaNotice.textContent = `Eject error: ${err.message}`;
+            } finally {
+                setBusy(false);
+            }
+        });
+
+        uploadBtn.addEventListener('click', async () => {
+            const file = fileInput.files && fileInput.files[0];
+            if (!file) {
+                vmediaNotice.textContent = `Select a file to upload for ${title}.`;
+                return;
+            }
+            if (file.size > 32 * 1024 * 1024) {
+                vmediaNotice.textContent = `File exceeds 32 MiB upload limit — use HTTP URL streaming instead.`;
+                return;
+            }
+            setBusy(true);
+            vmediaNotice.textContent = `Uploading ${file.name} (${formatBytes(file.size)})...`;
+            try {
+                const params = new URLSearchParams({
+                    drive: driveKey,
+                    name: file.name,
+                    readonly: (rwCheck && rwCheck.checked) ? '0' : '1',
+                });
+                const res = await fetch(`/vmedia/upload?${params.toString()}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/octet-stream' },
+                    body: file,
+                    cache: 'no-store',
+                });
+                const data = await res.json();
+                if (!res.ok) throw Error(data.error || `HTTP ${res.status}`);
+                vmediaNotice.textContent = `Uploaded & mounted ${file.name}.`;
+                fileInput.value = '';
+                renderVmediaStatus(data);
+            } catch (err) {
+                vmediaNotice.textContent = `Upload error: ${err.message}`;
+                await refreshVmedia();
+            } finally {
+                setBusy(false);
+            }
+        });
+
+        driveCards[driveKey] = { badge, meta, urlInput, ejectBtn };
+    };
+
+    buildDriveCard('cd', 'Virtual CD/DVD', 'http://host:8000/image.iso or /path/image.iso');
+    buildDriveCard('hd', 'Virtual Hard Disk', 'http://host:8000/disk.img or /path/disk.img');
+    document.getElementById('noVNC_control_bar').append(vmediaButton, vmediaPanel);
+
+    const renderVmediaStatus = (data) => {
+        if (!data || !data.drives) return;
+        for (const key of ['cd', 'hd']) {
+            const info = data.drives[key];
+            const card = driveCards[key];
+            if (!info || !card) continue;
+            if (info.mounted) {
+                card.badge.dataset.state = 'mounted';
+                card.badge.textContent = `Mounted (LUN #${info.usb_slot}, ${info.readonly ? 'RO' : 'RW'})`;
+                card.meta.textContent = `${info.source} · ${formatBytes(info.size_bytes)} · R ${formatBytes(info.bytes_read)}` +
+                    (info.bytes_written ? ` / W ${formatBytes(info.bytes_written)}` : '');
+                card.ejectBtn.disabled = false;
+            } else {
+                card.badge.dataset.state = 'empty';
+                card.badge.textContent = 'Empty';
+                card.meta.textContent = info.error ? `Last status: ${info.error}` : 'No image attached';
+                card.ejectBtn.disabled = true;
+            }
+        }
+    };
+
+    const refreshVmedia = async () => {
+        try {
+            const res = await fetch('/vmedia/status', { cache: 'no-store' });
+            if (!res.ok) throw Error(`HTTP ${res.status}`);
+            renderVmediaStatus(await res.json());
+        } catch (err) {
+            vmediaNotice.textContent = `Virtual Media status unavailable: ${err.message}`;
+        }
+    };
+
+    let vmediaTimer = null;
+    vmediaButton.addEventListener('click', () => {
+        postPanel.classList.remove('imb760_open');
+        const open = vmediaPanel.classList.toggle('imb760_open');
+        if (open) {
+            vmediaNotice.textContent = '';
+            refreshVmedia();
+            if (!vmediaTimer) vmediaTimer = setInterval(refreshVmedia, 2000);
+        } else if (vmediaTimer) {
+            clearInterval(vmediaTimer);
+            vmediaTimer = null;
+        }
+    });
+    vmediaRefreshBtn.addEventListener('click', refreshVmedia);
 });

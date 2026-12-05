@@ -99,7 +99,8 @@ int http_header_value(const char *headers, const char *name, char *value, size_t
 	return -1;
 }
 
-int http_parse_content_length(const char *headers, const char *header_end, size_t *out_length)
+int http_parse_content_length_limit(const char *headers, const char *header_end,
+	size_t max_length, size_t *out_length)
 {
 	const char *line = headers;
 	*out_length = 0;
@@ -119,13 +120,64 @@ int http_parse_content_length(const char *headers, const char *header_end, size_
 			value = strtoul(p, &end, 10);
 			while (end < header_end && (*end == ' ' || *end == '\t'))
 				end++;
-			if (errno != 0 || (*end != '\r' && *end != '\n') || value > HTTP_BUFFER_SIZE)
+			if (errno != 0 || (*end != '\r' && *end != '\n') || value > max_length)
 				return -1;
 			*out_length = (size_t)value;
 			return 0;
 		}
 	}
 	return 0;
+}
+
+int http_parse_content_length(const char *headers, const char *header_end, size_t *out_length)
+{
+	return http_parse_content_length_limit(headers, header_end, HTTP_BUFFER_SIZE, out_length);
+}
+
+static int hex_digit(char c)
+{
+	if (c >= '0' && c <= '9') return c - '0';
+	if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+	if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+	return -1;
+}
+
+int http_parse_form_value(const char *query, const char *name, char *out, size_t out_size)
+{
+	const char *p = query;
+	size_t name_len = strlen(name);
+	if (query == NULL || out == NULL || out_size == 0)
+		return -1;
+	while (*p != '\0') {
+		const char *amp = strchr(p, '&');
+		const char *end = amp != NULL ? amp : p + strlen(p);
+		if ((size_t)(end - p) > name_len && strncmp(p, name, name_len) == 0 && p[name_len] == '=') {
+			const char *v = p + name_len + 1;
+			size_t w = 0;
+			while (v < end) {
+				char ch = *v++;
+				if (ch == '+') {
+					ch = ' ';
+				} else if (ch == '%' && v + 1 < end) {
+					int hi = hex_digit(v[0]);
+					int lo = hex_digit(v[1]);
+					if (hi < 0 || lo < 0)
+						return -1;
+					ch = (char)((hi << 4) | lo);
+					v += 2;
+				}
+				if (ch == '\0' || w + 1U >= out_size)
+					return -1;
+				out[w++] = ch;
+			}
+			out[w] = '\0';
+			return 0;
+		}
+		if (amp == NULL)
+			break;
+		p = amp + 1;
+	}
+	return -1;
 }
 
 int http_parse_number(const char *body, const char *name, long *value)

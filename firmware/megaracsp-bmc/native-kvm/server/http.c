@@ -5,6 +5,7 @@
 #include "rfb.h"
 #include "util.h"
 #include "video.h"
+#include "vmedia.h"
 #include "ws.h"
 
 #include <errno.h>
@@ -182,6 +183,163 @@ static void serve_kvm_status(int fd)
 		http_send_response(fd, 200, "OK", "application/json", body, (size_t)length);
 }
 
+static void send_vmedia_status(int fd)
+{
+	char body[2048];
+	int len = vmedia_format_status_json(body, sizeof(body));
+	if (len < 0)
+		http_send_response(fd, 500, "Internal Server Error", "text/plain", "status failed\n", 14);
+	else
+		http_send_response(fd, 200, "OK", "application/json", body, (size_t)len);
+}
+
+static void send_vmedia_error(int fd, int status, const char *reason, const char *message)
+{
+	char body[384];
+	char clean[192];
+	size_t w = 0;
+	int len;
+	for (const char *p = message != NULL ? message : "vmedia error"; *p != '\0' && w + 2U < sizeof(clean); ++p) {
+		if (*p == '"' || *p == '\\')
+			clean[w++] = '\\';
+		if ((unsigned char)*p >= 0x20U)
+			clean[w++] = *p;
+	}
+	clean[w] = '\0';
+	len = snprintf(body, sizeof(body), "{\"error\":\"%s\"}\n", clean);
+	if (len > 0 && (size_t)len < sizeof(body))
+		http_send_response(fd, status, reason, "application/json", body, (size_t)len);
+	else
+		http_send_response(fd, status, reason, "text/plain", "vmedia error\n", 13);
+}
+
+static bool route_vmedia(int fd, const char *method, const char *path, char *body, size_t body_length)
+{
+	if (strcmp(method, "GET") == 0 && strcmp(path, "/vmedia/status") == 0) {
+		send_vmedia_status(fd);
+		return true;
+	}
+	if (strcmp(method, "POST") == 0 && strcmp(path, "/vmedia/mount") == 0) {
+		char drive_str[16] = {0};
+		char source[768] = {0};
+		char ro_str[16] = {0};
+		char err[192] = {0};
+		enum vmedia_drive_id drive;
+		bool readonly = true;
+
+		body[body_length] = '\0';
+		if (http_parse_form_value(body, "drive", drive_str, sizeof(drive_str)) < 0 ||
+		    vmedia_parse_drive(drive_str, &drive) < 0) {
+			send_vmedia_error(fd, 400, "Bad Request", "drive must be cd or hd");
+			return true;
+		}
+		if (http_parse_form_value(body, "source", source, sizeof(source)) < 0 || source[0] == '\0') {
+			send_vmedia_error(fd, 400, "Bad Request", "source URL or file path required");
+			return true;
+		}
+		if (http_parse_form_value(body, "readonly", ro_str, sizeof(ro_str)) == 0 &&
+		    (strcmp(ro_str, "0") == 0 || strcmp(ro_str, "false") == 0))
+			readonly = false;
+		if (vmedia_mount(drive, source, readonly, err, sizeof(err)) < 0) {
+			send_vmedia_error(fd, 502, "Bad Gateway", err[0] != '\0' ? err : "mount failed");
+			return true;
+		}
+		send_vmedia_status(fd);
+		return true;
+	}
+	if (strcmp(method, "POST") == 0 && strcmp(path, "/vmedia/unmount") == 0) {
+		char drive_str[16] = {0};
+		enum vmedia_drive_id drive;
+
+		body[body_length] = '\0';
+		if (http_parse_form_value(body, "drive", drive_str, sizeof(drive_str)) < 0 ||
+		    vmedia_parse_drive(drive_str, &drive) < 0) {
+			send_vmedia_error(fd, 400, "Bad Request", "drive must be cd or hd");
+			return true;
+		}
+		vmedia_unmount(drive);
+		send_vmedia_status(fd);
+		return true;
+	}
+	return false;
+}
+
+static void handle_vmedia_upload(int fd, const char *path, const char *initial_body,
+	size_t initial_len, size_t content_length)
+{
+	const char *query = strchr(path, '?');
+	char drive_str[16] = {0};
+	char name[128] = {0};
+	char ro_str[16] = {0};
+	char tmp_path[256];
+	char err[192] = {0};
+	enum vmedia_drive_id drive;
+	bool readonly = true;
+	int out_fd = -1;
+	size_t written = 0;
+	uint8_t buf[16384];
+	struct timeval upload_timeout = {.tv_sec = 60, .tv_usec = 0};
+
+	if (query == NULL || http_parse_form_value(query + 1, "drive", drive_str, sizeof(drive_str)) < 0 ||
+	    vmedia_parse_drive(drive_str, &drive) < 0) {
+		send_vmedia_error(fd, 400, "Bad Request", "drive query param must be cd or hd");
+		return;
+	}
+	if (content_length == 0 || content_length > VMEDIA_UPLOAD_MAX_BYTES) {
+		send_vmedia_error(fd, 413, "Payload Too Large", "upload must be between 1 byte and 32 MiB");
+		return;
+	}
+	http_parse_form_value(query + 1, "name", name, sizeof(name));
+	if (http_parse_form_value(query + 1, "readonly", ro_str, sizeof(ro_str)) == 0 &&
+	    (strcmp(ro_str, "0") == 0 || strcmp(ro_str, "false") == 0))
+		readonly = false;
+
+	mkdir(VMEDIA_UPLOAD_DIR, 0700);
+	snprintf(tmp_path, sizeof(tmp_path), "%s/%s-%ld.img",
+		VMEDIA_UPLOAD_DIR, drive == VMEDIA_DRIVE_CD ? "cd" : "hd", (long)fd);
+	out_fd = open(tmp_path, O_CREAT | O_WRONLY | O_TRUNC | O_CLOEXEC, 0600);
+	if (out_fd < 0) {
+		send_vmedia_error(fd, 500, "Internal Server Error", strerror(errno));
+		return;
+	}
+	setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &upload_timeout, sizeof(upload_timeout));
+
+	if (initial_len > 0) {
+		size_t take = initial_len < content_length ? initial_len : content_length;
+		if (kvm_write_all_fd(out_fd, initial_body, take) < 0)
+			goto io_fail;
+		written += take;
+	}
+	while (written < content_length) {
+		size_t want = content_length - written;
+		ssize_t n;
+		if (want > sizeof(buf))
+			want = sizeof(buf);
+		n = recv(fd, buf, want, 0);
+		if (n < 0 && errno == EINTR)
+			continue;
+		if (n <= 0)
+			goto io_fail;
+		if (kvm_write_all_fd(out_fd, buf, (size_t)n) < 0)
+			goto io_fail;
+		written += (size_t)n;
+	}
+	close(out_fd);
+
+	if (vmedia_mount_uploaded(drive, tmp_path, name, readonly, err, sizeof(err)) < 0) {
+		send_vmedia_error(fd, 502, "Bad Gateway", err[0] != '\0' ? err : "mount failed");
+		return;
+	}
+	send_vmedia_status(fd);
+	return;
+
+io_fail:
+	if (out_fd >= 0)
+		close(out_fd);
+	unlink(tmp_path);
+	send_vmedia_error(fd, 400, "Bad Request", "upload interrupted or disk full");
+}
+
 static bool route_host(int fd, const char *method, const char *path, const char *body, size_t body_length)
 {
 	if (strcmp(method, "GET") == 0 && strcmp(path, "/host/status") == 0) {
@@ -292,6 +450,8 @@ static void dispatch_request(int fd, const char *request, const char *method,
 		return;
 	if (route_input(fd, method, path, body, body_length))
 		return;
+	if (route_vmedia(fd, method, path, body, body_length))
+		return;
 	http_send_response(fd, 404, "Not Found", "text/plain", "not found\n", 10);
 }
 
@@ -331,6 +491,15 @@ void http_handle_client(int fd)
 		return;
 	}
 	body = header_end + 4;
+	if (strcmp(method, "POST") == 0 && strncmp(path, "/vmedia/upload", 14) == 0 &&
+	    (path[14] == '\0' || path[14] == '?')) {
+		if (http_parse_content_length_limit(request, header_end, VMEDIA_UPLOAD_MAX_BYTES, &body_length) < 0) {
+			send_vmedia_error(fd, 413, "Payload Too Large", "upload exceeds 32 MiB limit");
+			return;
+		}
+		handle_vmedia_upload(fd, path, body, (size_t)(request + used - body), body_length);
+		return;
+	}
 	if (http_parse_content_length(request, header_end, &body_length) < 0) {
 		http_send_response(fd, 400, "Bad Request", "text/plain", "invalid content-length\n", 23);
 		return;

@@ -94,6 +94,30 @@ The BMC's stock `IPMIMain` service must remain running. It owns sensor polling,
 LAN IPMI, and the stock web power-control path. Native KVM does not pause, signal,
 or otherwise modify `IPMIMain`.
 
+### Native iUSB Virtual Media
+
+`ami-kvm-server` connects directly to the firmware's local iUSB media daemons
+(`cdserverapp` on `127.0.0.1:5120` for Virtual CD/DVD, `hdserverapp` on
+`127.0.0.1:5123` for Virtual Hard Disk) using the local-auth `IUSB` handshake
+(`cmd = 0xF3`), bypassing `rmedia`, `libvmedia`, and `libmediaredir`.
+
+Supported endpoints (protected by the same Basic Auth as KVM/Power):
+
+- `GET /vmedia/status` — JSON status for both `cd` and `hd` drives (mounted state,
+  USB LUN index, size, RO/RW mode, source label, read/write byte counters, last error).
+- `POST /vmedia/mount` — form-encoded `drive=cd|hd&source=<http://...|/path>&readonly=0|1`.
+  HTTP sources use HTTP/1.1 `Range` requests with a 256 KiB read-ahead cache and
+  support arbitrarily large images (>4 GiB) with constant RAM usage. Local file
+  sources support raw GPT/ext4/FAT/ISO images without `libmediaredir` header
+  restrictions.
+- `POST /vmedia/upload?drive=cd|hd&name=...&readonly=0|1` — streams a raw image
+  (up to 32 MiB) into `/var/tmp/native-vmedia/` and mounts it immediately; the
+  temporary file is removed on unmount or shutdown.
+- `POST /vmedia/unmount` — form-encoded `drive=cd|hd`; closes the local iUSB
+  session immediately.
+
+The noVNC toolbar exposes these controls under the disc icon (`Virtual Media`).
+
 ## Live adviserd handoff
 
 The `--adopt-adviserd PID` path is specific to the verified, fixed-address

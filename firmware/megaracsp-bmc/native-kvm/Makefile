@@ -1,7 +1,7 @@
 CROSS_COMPILE ?= arm-linux-gnueabi-
 CC := $(CROSS_COMPILE)gcc
 HOST_CC ?= gcc
-CFLAGS ?= -Os -std=c11 -Wall -Wextra -Werror -Wshadow
+CFLAGS ?= -Os -std=c11 -D_FILE_OFFSET_BITS=64 -Wall -Wextra -Werror -Wshadow
 LDFLAGS ?= -static
 FIRMWARE_ROOT ?= ../partitions/50_root
 
@@ -16,6 +16,9 @@ SERVER_SRCS := \
 	$(SERVER_DIR)/video.c \
 	$(SERVER_DIR)/input_iusb.c \
 	$(SERVER_DIR)/host_ctl.c \
+	$(SERVER_DIR)/vmedia_scsi.c \
+	$(SERVER_DIR)/vmedia_source.c \
+	$(SERVER_DIR)/vmedia.c \
 	$(SERVER_DIR)/ws.c \
 	$(SERVER_DIR)/rfb.c \
 	$(SERVER_DIR)/http_parse.c \
@@ -29,6 +32,9 @@ SERVER_HDRS := \
 	$(SERVER_DIR)/video.h \
 	$(SERVER_DIR)/input_iusb.h \
 	$(SERVER_DIR)/host_ctl.h \
+	$(SERVER_DIR)/vmedia_scsi.h \
+	$(SERVER_DIR)/vmedia_source.h \
+	$(SERVER_DIR)/vmedia.h \
 	$(SERVER_DIR)/ws.h \
 	$(SERVER_DIR)/rfb.h \
 	$(SERVER_DIR)/http_parse.h \
@@ -70,12 +76,14 @@ $(BUILD_DIR)/ami-power-helper: ami-power-helper.c ami-power-helper-start.S $(BUI
 		$(BUILD_DIR)/ami-power-helper-start.o $(BUILD_DIR)/ami-power-helper.o -l:libipmi.so.3
 
 test: | $(BUILD_DIR)
-	$(HOST_CC) -O1 -g -std=c11 -Wall -Wextra -Werror -Wshadow -fsanitize=address,undefined \
+	$(HOST_CC) -O1 -g -std=c11 -D_FILE_OFFSET_BITS=64 -Wall -Wextra -Werror -Wshadow -fsanitize=address,undefined \
 		-I$(SERVER_DIR) -o $(BUILD_DIR)/protocol_test \
 		$(SERVER_DIR)/protocol_test.c \
 		$(SERVER_DIR)/util.c \
 		$(SERVER_DIR)/hid_keymap.c \
 		$(SERVER_DIR)/http_parse.c \
+		$(SERVER_DIR)/vmedia_scsi.c \
+		$(SERVER_DIR)/vmedia_source.c \
 		$(SERVER_DIR)/ws.c
 	./$(BUILD_DIR)/protocol_test
 

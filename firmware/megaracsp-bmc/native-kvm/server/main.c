@@ -4,6 +4,7 @@
 #include "input_iusb.h"
 #include "util.h"
 #include "video.h"
+#include "vmedia.h"
 
 #include <arpa/inet.h>
 #include <errno.h>
@@ -39,6 +40,7 @@ static void *client_thread(void *argument)
 
 static void release_resources(void)
 {
+	vmedia_shutdown();
 	input_shutdown();
 	video_shutdown();
 	http_shutdown();
@@ -147,6 +149,7 @@ int main(int argc, char **argv)
 		release_resources();
 		return EXIT_FAILURE;
 	}
+	vmedia_init();
 	if (!http_has_auth()) {
 		kvm_log("SECURITY WARNING: ami-kvm-server has no authentication and accepts input from any reachable client");
 		if (host_ctl_has_power_helper())
