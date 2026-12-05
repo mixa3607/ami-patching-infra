@@ -45,18 +45,15 @@ run_stage()
 {
 	stage=$1
 	[ -r "$MOUNT_POINT/payloads.list" ] || return 0
-	IFS='
-'
-	for payload in $(cat "$MOUNT_POINT/payloads.list"); do
+	while IFS= read -r payload || [ -n "$payload" ]; do
 		[ -n "$payload" ] || continue
 		init="$MOUNT_POINT/$payload/init.sh"
 		[ -x "$init" ] || continue
 		(
 			cd "$MOUNT_POINT/$payload" || exit 1
-			PAYLOAD_MOUNT="$MOUNT_POINT"
-			./init.sh "$stage"
+			PAYLOAD_MOUNT="$MOUNT_POINT" ./init.sh "$stage"
 		)
-	done
+	done < "$MOUNT_POINT/payloads.list"
 	return 0
 }
 

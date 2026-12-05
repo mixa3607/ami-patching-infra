@@ -86,6 +86,7 @@ stop_adviserd()
 	fi
 }
 
+# shellcheck disable=SC2317 # invoked via trap EXIT
 cleanup()
 {
 	status=$?

@@ -3,7 +3,7 @@
 # GPIO3:0 = outputs (header pins 1,3,5,7, 5V logic), GPIO7:4 = inputs.
 set -u
 
-SELF_DIR=$(CDPATH= cd "$(dirname "$0")" && pwd)
+SELF_DIR=$(CDPATH='' cd "$(dirname "$0")" && pwd)
 DIO="$SELF_DIR/dio"
 BUS=/dev/i2c-0
 ADDR=0x22

@@ -33,7 +33,7 @@
 #define ADVISERD_TERM_WAIT_MS 5000
 #define ADVISERD_KILL_WAIT_MS 5000
 #define ADOPT_FILE_SIZE (2U * sizeof(struct iusb_request_release))
-#define WS_MAX_FRAME (1024U * 1024U)
+#define WS_MAX_FRAME (1024ULL * 1024ULL)
 #define RFB_MAX_CUT_TEXT (1024U * 1024U)
 #define RFB_MAX_PASTE (16U * 1024U)
 #define VIDEO_MAX_WIDTH 1920U
@@ -946,12 +946,13 @@ static int parse_content_length(const char *headers, const char *header_end, siz
 
 static int run_power_helper(const char *action, char *output, size_t output_size)
 {
+	const char *helper = state.power_helper;
 	int pipe_fds[2] = {-1, -1};
 	pid_t pid;
 	int status;
 	size_t used = 0;
 	int result = -1;
-	if (state.power_helper == NULL) {
+	if (helper == NULL) {
 		errno = ENOSYS;
 		return -1;
 	}
@@ -964,7 +965,7 @@ static int run_power_helper(const char *action, char *output, size_t output_size
 			if (dup2(pipe_fds[1], STDOUT_FILENO) < 0)
 				_exit(126);
 		}
-		execl(state.power_helper, state.power_helper, action, (char *)NULL);
+		execl(helper, helper, action, (char *)NULL);
 		_exit(127);
 	}
 	if (pid < 0)
@@ -2252,10 +2253,13 @@ int main(int argc, char **argv)
 	if (web_root != NULL) {
 		char path[1024];
 		int length = snprintf(path, sizeof(path), "%s/novnc", web_root);
-		if (length < 0 || (size_t)length >= sizeof(path) ||
-		    (state.web_root_fd = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)) < 0) {
-			log_message("cannot open noVNC web root %s/novnc: %s", web_root,
-				length < 0 || (size_t)length >= sizeof(path) ? "path too long" : strerror(errno));
+		if (length < 0 || (size_t)length >= sizeof(path)) {
+			log_message("cannot open noVNC web root %s/novnc: path too long", web_root);
+			return EXIT_FAILURE;
+		}
+		state.web_root_fd = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+		if (state.web_root_fd < 0) {
+			log_message("cannot open noVNC web root %s/novnc: %s", web_root, strerror(errno));
 			return EXIT_FAILURE;
 		}
 	}

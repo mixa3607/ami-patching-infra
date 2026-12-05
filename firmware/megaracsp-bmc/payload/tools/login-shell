@@ -9,6 +9,7 @@ if [ -x "$_tools/bash" ] && [ -x "$_tools/busybox" ]; then
     [ -x /var/applets/seq ] || "$_tools/busybox" --install -s /var/applets
     export TOOLS_DIR="$_tools"
     export PATH="/var/applets:$_tools:$PATH"
+    # shellcheck source=/dev/null
     [ -r "$_tools/etc/bashrc" ] && . "$_tools/etc/bashrc"
     exec "$_tools/bash" --rcfile "$_tools/etc/bashrc" "$@"
 fi

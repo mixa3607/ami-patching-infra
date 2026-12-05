@@ -6,7 +6,7 @@ set -u
 AUTH_FILE=/conf/native-kvm.users
 PIDFILE=/var/run/native-kvm.pid
 LOGFILE=/var/log/native-kvm.log
-SELF_DIR=$(CDPATH= cd "$(dirname "$0")" && pwd)
+SELF_DIR=$(CDPATH='' cd "$(dirname "$0")" && pwd)
 
 [ "$1" = adviserd ] || exit 0
 [ -r "$AUTH_FILE" ] || exit 0

@@ -50,8 +50,8 @@ static void puthex(u32 v)
 	int i;
 	b[0] = '0'; b[1] = 'x';
 	for (i = 0; i < 8; i++) {
-		int d = (v >> (28 - 4 * i)) & 0xf;
-		b[2 + i] = d < 10 ? '0' + d : 'a' + d - 10;
+		u32 d = (v >> (28 - 4 * i)) & 0xfU;
+		b[2 + i] = (char)(d < 10U ? '0' + d : 'a' + d - 10U);
 	}
 	b[10] = 0;
 	put(b);
@@ -83,7 +83,7 @@ int main(int argc, char **argv)
 	u32 addr, reg = 0, val = 0;
 	int fd;
 	int is_read;
-	if (argc < 4 || argv[1][1] != '\0' || (argv[1][0] != 'r' && argv[1][0] != 'w')) {
+	if (argc < 4 || (argv[1][0] != 'r' && argv[1][0] != 'w') || argv[1][1] != '\0') {
 		put("dio r <bus> <addr> [reg] | dio w <bus> <addr> <reg> <val>\n");
 		return 1;
 	}
@@ -113,6 +113,7 @@ int main(int argc, char **argv)
 		return 1;
 	}
 	if (is_read) {
+		d.byte = 0;
 		a.read_write = I2C_SMBUS_READ;
 		a.command = (u8)reg;
 		a.size = I2C_SMBUS_BYTE_DATA;

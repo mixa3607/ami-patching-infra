@@ -19,7 +19,7 @@ usage()
 busybox_src=$1
 bash_src=$2
 out=$3
-self=$(CDPATH= cd "$(dirname "$0")" && pwd)
+self=$(CDPATH='' cd "$(dirname "$0")" && pwd)
 
 [ -d "$busybox_src" ] || { printf 'busybox source missing: %s\n' "$busybox_src" >&2; exit 1; }
 [ -d "$bash_src" ] || { printf 'bash source missing: %s\n' "$bash_src" >&2; exit 1; }

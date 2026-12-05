@@ -15,8 +15,14 @@ while IFS=' ' read -r expected blocks path; do
 	esac
 	[ -f "$path" ] || { printf '%s: missing\n' "$path" >&2; status=1; continue; }
 	line=$(sum "$path") || { status=1; continue; }
-	set -- $line
-	if [ "$#" -ge 2 ] && [ "$1" = "$expected" ] && [ "$2" = "$blocks" ]; then
+	rest=$line
+	while [ "${rest# }" != "$rest" ]; do rest=${rest# }; done
+	got_expected=${rest%%[[:space:]]*}
+	rest=${rest#"$got_expected"}
+	while [ "${rest# }" != "$rest" ]; do rest=${rest# }; done
+	got_blocks=${rest%%[[:space:]]*}
+	if [ -n "$got_expected" ] && [ -n "$got_blocks" ] &&
+		[ "$got_expected" = "$expected" ] && [ "$got_blocks" = "$blocks" ]; then
 		printf '%s: OK\n' "$path"
 	else
 		printf '%s: FAILED\n' "$path" >&2
