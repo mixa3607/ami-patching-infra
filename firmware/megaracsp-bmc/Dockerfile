@@ -60,12 +60,14 @@ RUN make -C /workspace/linux M=/workspace/firmware/megaracsp-bmc/native-kvm/vide
     && make -C /workspace/linux M=/workspace/firmware/megaracsp-bmc/native-kvm/videocap-src ARCH=arm \
         CROSS_COMPILE=arm-linux-gnueabi- modules
 
-COPY native-kvm/ /workspace/firmware/megaracsp-bmc/native-kvm/
-COPY payload/ /workspace/firmware/megaracsp-bmc/payload/
+COPY payload/tools/ /workspace/firmware/megaracsp-bmc/payload/tools/
 
 RUN /workspace/firmware/megaracsp-bmc/payload/tools/build.sh \
         /workspace/busybox-src /workspace/bash-src \
         /workspace/firmware/megaracsp-bmc/work/payloads/tools
+
+COPY native-kvm/ /workspace/firmware/megaracsp-bmc/native-kvm/
+COPY payload/ /workspace/firmware/megaracsp-bmc/payload/
 
 RUN make -C /workspace/firmware/megaracsp-bmc/native-kvm build/ami-kvm-server \
     && arm-linux-gnueabi-gcc -Os -ffreestanding -fno-builtin -fno-stack-protector \
