@@ -1,13 +1,62 @@
-# Copy to docs/lab-hosts.local.yaml (gitignored) and fill in local lab details.
+# Copy to docs/lab-hosts.local-<bmc-family>.yaml (gitignored), e.g.:
+#   docs/lab-hosts.local-megaracsp.yaml
+#   docs/lab-hosts.local-openbmc.yaml
+# Never commit local copies with real IPs, MACs, or credentials.
+
+board:
+  bios_family: ami          # ami | edk2
+  bmc_family: megaracsp     # megaracsp | openbmc
+  bmc_lan: shared           # shared | dedicated
+  cpu_stepping: 606A5       # CPUID stepping installed in this board
+
 bmc:
-  host: bmc.example.lan
-  webui: http://bmc.example.lan/index.html
-  novnc: http://bmc.example.lan:8080/
-  web_user: admin
-  web_pass: change-me
-  ssh_user: sysadmin
-  ssh_pass: change-me
+  fqdn: bmc.example.lan
+  ip: 192.0.2.10
+  mac: de:ad:be:ef:00:01
+  ipmi:
+    interface: lanplus
+    lan_channel: 1
+    user: admin
+    pass: change-me
+  ssh:
+    port: 22
+    auth: password          # key | password
+    user: sysadmin
+    pass: change-me
+    options:
+      - -oHostKeyAlgorithms=+ssh-dss
+  web:
+    url: http://bmc.example.lan/index.html
+    user: admin
+    pass: change-me
+  novnc:
+    url: http://bmc.example.lan:8080/
+    user: admin
+    pass: change-me
 
 host:
-  ssh_target: user@host.example.lan
-  bmc_flash_dir: /path/to/lxflash
+  fqdn: host.example.lan
+  ip: 192.0.2.20
+  mac: de:ad:be:ef:00:02
+  access: full              # full (disposable lab host; reboots/OS experiments allowed, avoid permanent bricking) | read-only
+  ssh:
+    port: 22
+    auth: key               # key | password
+    user: user
+    pass: change-me         # fallback password (or null)
+    sudo: nopasswd          # nopasswd | password | none
+    options: []
+  flash:
+    bios_method: manual     # manual | afuefi-auto
+    bmc_method: host-socflash
+    bmc_flash_dir: /path/to/lxflash
+    bmc_flash_bin: socflash_x64
+    efi_mount: /boot/efi
+
+recovery:
+  power_plug:
+    configured: false
+    provider: homeassistant
+    api_url: null           # e.g. http://homeassistant.example.lan:8123
+    entity_id: null         # e.g. switch.imb760_psu
+    script: null            # future helper script path

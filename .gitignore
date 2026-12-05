@@ -18,8 +18,9 @@ firmware/megaracsp-bmc/eth-mac.txt
 firmware/megaracsp-bmc/*.roundtrip.bin
 
 # Local lab host configuration / credentials
-docs/lab-hosts.local.yaml
+docs/lab-hosts.local*.yaml
 *.local.yaml
+*.local-*.yaml
 
 # Disassembler databases and binary scratch files
 *.i64
