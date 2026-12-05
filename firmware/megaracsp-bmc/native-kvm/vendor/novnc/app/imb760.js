@@ -68,12 +68,6 @@ window.addEventListener('load', () => {
     updateFrameRate();
     setInterval(updateFrameRate, 1000);
 
-	for (const id of ['noVNC_shutdown_button', 'noVNC_reboot_button', 'noVNC_reset_button']) {
-		const button = document.getElementById(id);
-		button.disabled = true;
-		button.title = 'Power controls are disabled';
-	}
-
     const clipboard = document.getElementById('noVNC_clipboard_text');
     const pasteButton = document.createElement('button');
     pasteButton.type = 'button';
