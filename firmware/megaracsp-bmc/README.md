@@ -9,7 +9,7 @@ Features:
 - two-digit release suffix (`version.txt`);
 - SSH shell access (`bak2shell` + `/conf/login-shell`);
 - 8 MiB CramFS payload slot (`80_payload-slot-a.bin` at `0x016d0000`) carrying:
-  - [`native-kvm/`](native-kvm/README.md) (hardware JPEG `videocap.ko`, static RFB 3.8 / noVNC server on `:8080`, `adviserd` HID adoption, POST-code snoop, Basic Auth `admin:admin`);
+  - [`native-kvm/`](native-kvm/README.md) (hardware JPEG `videocap.ko`, static RFB 3.8 / noVNC server on `:8080`, `adviserd` HID adoption, native iUSB Virtual Media over HTTP Range / file upload, `ami-power-helper` noVNC host power controls, POST-code snoop, Basic Auth `admin:admin`);
   - [`payload/dio/`](payload/dio/README.md);
   - custom static BusyBox + Bash login tools (`payload/tools/`).
 - target-side boot bootstrap and manifest verifier live under `payload/bootstrap/`.

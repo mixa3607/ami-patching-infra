@@ -65,6 +65,6 @@ All commands run from the repository root on Linux/WSL with Bash, `curl`, `jq`,
 - [`tools/`](tools/) — `uefitool-ne-cli`, `uefitool-oe-cli`, and the [`tools/deno/`](tools/deno/README.md) workspace.
 - [`firmware/ami-bios/`](firmware/ami-bios/README.md) — Axiomtek AMI Aptio V1.00 BIOS mod pipeline (ROM + AFUEFI ISO).
 - [`firmware/megaracsp-bmc/`](firmware/megaracsp-bmc/README.md) — Axiomtek MegaRAC SP 2.02.76714 BMC mod pipeline (payload slot, native KVM, `bak2shell`).
-- [`research/`](research/README.md) — unpromoted experiments (`bios-state-lab`, `memory-oc-recovery`, `native-kvm-vmedia`, `memtimings`).
+- [`research/`](research/README.md) — hardware investigations, empirical tuning notes, and archived/unpromoted prototypes.
 
 Contributor and agent rules: [`AGENTS.md`](AGENTS.md).

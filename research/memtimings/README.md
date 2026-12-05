@@ -9,4 +9,4 @@ Contains:
 - [`MemTimingsApp/`](MemTimingsApp/) — standalone UEFI Shell and Linux C probes targeting Ice Lake-SP IMC PCI functions (`ff:1e.0..7`) and SMBIOS Type 17 tables.
 - [`MemTimingDxe/`](MemTimingDxe/) — experimental DXE driver prototype.
 
-Status: archived research.
+Status: archived research (live IMC timing reader promoted into [`tools/deno/lab/timings.ts`](../../tools/deno/lab/timings.ts), `deno task lab:timings`).

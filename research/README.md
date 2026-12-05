@@ -11,6 +11,6 @@ here.
 - [`ddr4-overclocking-tuning/`](ddr4-overclocking-tuning/README.md) — empirical DDR4 overclocking & timing tuning on IMB760 (2×16 GiB Samsung 2133P D-die → DDR4-3000 `18-19-19-48 1N`, `tREFI=24000`, `tRFC=320`, +45% BW / -12 ns latency, 0 ECC/APEI errors) plus IDA Pro diagnosis of the `NvramPei` `0x4f` rollback fix.
 - [`megaracsp-client/`](megaracsp-client/README.md) — legacy Python client for MegaRAC SP stock WebUI `config.bak` download/upload.
 - [`megaracsp-vmedia-architecture/`](megaracsp-vmedia-architecture/README.md) — IDA Pro reverse-engineering of MegaRAC SP Virtual Media (`rmedia`, `libvmedia`, `libmediaredir`, `{cd,hd}serverapp`, `libifc`, kernel CIFS/NFS) and stock UI instability root causes.
-- [`memory-oc-recovery/`](memory-oc-recovery/README.md) — PEI/DXE auto-rollback prototype for failed memory overclock boots and notes on AMI NVAR store / `StdDefaults` precedence.
-- [`native-kvm-vmedia/`](native-kvm-vmedia/README.md) — prototype native Virtual Media HTTP API and noVNC toolbar controls for MegaRAC SP `native-kvm`.
-- [`memtimings/`](memtimings/README.md) — Ice Lake-SP IMC timing reader prototypes (`read_timings.py`, `MemTimingsApp`, `MemTimingDxe`).
+- [`memory-oc-recovery/`](memory-oc-recovery/README.md) — archived PEI/DXE auto-rollback prototype and notes on AMI NVAR store / `StdDefaults` precedence (promoted into `firmware/ami-bios/components/bios-state-rollback/` and `bios-state-lab-bridge/`).
+- [`native-kvm-vmedia/`](native-kvm-vmedia/README.md) — archived early Virtual Media HTTP API prototype for `native-kvm` (superseded by native iUSB Virtual Media in `firmware/megaracsp-bmc/native-kvm/server/vmedia*.c`).
+- [`memtimings/`](memtimings/README.md) — archived Ice Lake-SP IMC timing reader prototypes (`read_timings.py`, `MemTimingsApp`, `MemTimingDxe`; promoted into `tools/deno/lab/timings.ts`).

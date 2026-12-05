@@ -66,8 +66,9 @@
   suitable.
 - Follow the conventions in [`docs/`](docs/README.md), especially
   [`docs/deno-conventions.md`](docs/deno-conventions.md).
-- Supported `vendor/` and `firmware/` recipes must pin exact commits, versions,
-  and SHA-256 checksums — never use floating tags or `latest`.
+- Supported `vendor/` and `firmware/` recipes must not use floating `latest`
+  tags or moving branches like `master`/`main` — specify explicit versions,
+  tags, or commits.
 - Do not add defensive enterprise flags, unused abstraction layers, or fake
   generalization. Keep pipelines direct and transparent.
 - Installing software on the host requires explicit approval. Prefer Docker

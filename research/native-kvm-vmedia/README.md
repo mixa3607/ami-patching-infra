@@ -8,4 +8,4 @@ Contains:
 - [`src/`](src/) — standalone C sources (`vmedia_helper.c`, `vmedia_helper_start.S`, `vmedia_http.c`, `vmedia_http.h`, `http_response.c`, `http_response.h`) and noVNC toolbar icon (`media.svg`).
 - [`integration.patch`](integration.patch) — diff against the older `native-kvm` tree showing how `ami-kvm-server.c`, `Makefile`, and `vendor/novnc` wired up remote media controls.
 
-Status: unpromoted. Rebase/adapt against `firmware/megaracsp-bmc/native-kvm/` before promoting.
+Status: superseded/promoted by native iUSB Virtual Media in [`firmware/megaracsp-bmc/native-kvm/`](../../firmware/megaracsp-bmc/native-kvm/); this directory is kept as historical prototype reference.
