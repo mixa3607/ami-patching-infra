@@ -75,6 +75,10 @@ static inline UINT8 RollbackRtcRead(UINT8 Reg) {
     return Value;
 }
 
+static inline VOID BridgeOutB(UINT16 Port, UINT8 Value) {
+    __asm__ volatile ("outb %0, %1" : : "a"(Value), "Nd"(Port) : "memory");
+}
+
 static inline VOID RollbackRtcWrite(UINT8 Reg, UINT8 Value) {
     __asm__ volatile ("outb %0, %1" : : "a"(Reg), "Nd"((UINT16)ROLLBACK_RTC_INDEX) : "memory");
     __asm__ volatile ("outb %0, %1" : : "a"(Value), "Nd"((UINT16)ROLLBACK_RTC_DATA) : "memory");
@@ -430,11 +434,24 @@ EFI_STATUS EFIAPI BridgeEntry(IN EFI_HANDLE ImageHandle, IN EFI_SYSTEM_TABLE *Sy
         gState
     );
 
-    if (ResetFlags != 0 && Runtime->ResetSystem != 0) {
+    if (ResetFlags != 0) {
         EFI_RESET_TYPE ResetType = (ResetFlags & BSL_REQUEST_FLAG_AUTO_WARM_RESET) != 0
             ? EfiResetWarm
             : EfiResetCold;
-        Runtime->ResetSystem(ResetType, EFI_SUCCESS, 0, 0);
+        if (Runtime->ResetSystem != 0) {
+            Runtime->ResetSystem(ResetType, EFI_SUCCESS, 0, 0);
+        }
+        /* Fallback when dispatched before ResetSystemRuntimeDxe: Intel PCH CF9 reset. */
+        if (ResetType == EfiResetWarm) {
+            BridgeOutB(0xCF9, 0x02);
+            BridgeOutB(0xCF9, 0x06);
+        } else {
+            BridgeOutB(0xCF9, 0x06);
+            BridgeOutB(0xCF9, 0x0E);
+        }
+        for (;;) {
+            __asm__ volatile ("hlt");
+        }
     }
 
     return StateStatus;

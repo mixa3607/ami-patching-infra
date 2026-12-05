@@ -174,14 +174,34 @@ struct _AMI_PEI_IPMI_TRANSPORT_PPI {
     AMI_PEI_SEND_IPMI_COMMAND SendIpmiCommand;
 };
 
-/* Heap-allocated shadow PPI context (lives in CAR RAM, zero writable globals) */
+#define EFI_HOB_TYPE_GUID_EXTENSION  0x0004U
+#define EFI_HOB_TYPE_END_OF_HOB_LIST 0xFFFFU
+
 typedef struct {
-    EFI_PEI_READ_ONLY_VARIABLE2_PPI Ppi; /* MUST stay at offset 0 */
-    EFI_PEI_PPI_DESCRIPTOR Descriptor;
-    EFI_PEI_READ_ONLY_VARIABLE2_PPI *RealVarPpi;
+    UINT16 HobType;
+    UINT16 HobLength;
+    UINT32 Reserved;
+} EFI_HOB_GENERIC_HEADER;
+
+#pragma pack(push, 1)
+typedef struct {
+    UINT16 Limit;
+    UINT32 Base;
+} IA32_IDTR;
+#pragma pack(pop)
+
+/* GUID HOB storing the rollback snapshot and original NvramPei->GetVariable.
+   Living in a standard PEI HOB means PeiCore migrates it cleanly from CAR to
+   permanent DRAM, and patching RealVarPpi->GetVariable in place (without
+   ReInstallPpi) preserves NvramPei's private PPI struct when NvramPei shadows
+   itself into DRAM after MemoryDiscovered! */
+typedef struct {
+    EFI_HOB_GENERIC_HEADER Header;
+    EFI_GUID Name;
+    EFI_PEI_GET_VARIABLE2 OrigGetVariable;
     UINTN SnapshotSize;
     UINT8 SnapshotData[1];
-} SHADOW_VAR_CONTEXT;
+} ROLLBACK_SHADOW_HOB;
 
 /* ------------------------------------------------------------------ */
 /* Read-only constants (safe in flash XIP)                            */
@@ -239,6 +259,33 @@ static inline VOID PostCode(UINT8 Code) {
 /* Shadow EFI_PEI_READ_ONLY_VARIABLE2_PPI                             */
 /* ------------------------------------------------------------------ */
 
+static CONST EFI_PEI_SERVICES **GetPeiServices(VOID) {
+    IA32_IDTR Idtr;
+    __asm__ volatile ("sidt %0" : "=m"(Idtr));
+    return *(CONST EFI_PEI_SERVICES ***)(UINTN)(Idtr.Base - 4U);
+}
+
+static ROLLBACK_SHADOW_HOB *FindShadowHob(VOID) {
+    CONST EFI_PEI_SERVICES **PeiServices = GetPeiServices();
+    VOID *HobList = 0;
+    EFI_HOB_GENERIC_HEADER *H;
+
+    if (PeiServices == 0 || *PeiServices == 0) return 0;
+    if ((*PeiServices)->GetHobList(PeiServices, &HobList) != EFI_SUCCESS || HobList == 0) {
+        return 0;
+    }
+    H = (EFI_HOB_GENERIC_HEADER *)HobList;
+    while (H->HobType != EFI_HOB_TYPE_END_OF_HOB_LIST && H->HobLength >= sizeof(EFI_HOB_GENERIC_HEADER)) {
+        if (H->HobType == EFI_HOB_TYPE_GUID_EXTENSION &&
+            H->HobLength >= sizeof(ROLLBACK_SHADOW_HOB) &&
+            EqualBytes(&((ROLLBACK_SHADOW_HOB *)H)->Name, &gGoldenGuid, sizeof(EFI_GUID))) {
+            return (ROLLBACK_SHADOW_HOB *)H;
+        }
+        H = (EFI_HOB_GENERIC_HEADER *)((UINT8 *)H + H->HobLength);
+    }
+    return 0;
+}
+
 static EFI_STATUS EFIAPI ShadowGetVariable(
     IN CONST EFI_PEI_READ_ONLY_VARIABLE2_PPI *This,
     IN CONST CHAR16 *VariableName,
@@ -247,20 +294,25 @@ static EFI_STATUS EFIAPI ShadowGetVariable(
     IN OUT UINTN *DataSize,
     OUT VOID *Data
 ) {
-    CONST SHADOW_VAR_CONTEXT *Ctx = (CONST SHADOW_VAR_CONTEXT *)This;
+    ROLLBACK_SHADOW_HOB *Hob;
     UINTN NameBytes;
     UINT32 SnapshotAttributes = 0;
     UINTN SnapshotBytes = 0;
     CONST VOID *Snapshot;
 
-    if (Ctx == 0 || VariableName == 0 || VariableGuid == 0 || DataSize == 0) {
+    if (This == 0 || VariableName == 0 || VariableGuid == 0 || DataSize == 0) {
         return EFI_INVALID_PARAMETER;
+    }
+
+    Hob = FindShadowHob();
+    if (Hob == 0) {
+        return EFI_NOT_FOUND;
     }
 
     NameBytes = StringBytes(VariableName);
     Snapshot = FindSnapshotEntry(
-        Ctx->SnapshotData,
-        Ctx->SnapshotSize,
+        Hob->SnapshotData,
+        Hob->SnapshotSize,
         VariableGuid,
         (CONST UINT8 *)VariableName,
         NameBytes,
@@ -278,24 +330,9 @@ static EFI_STATUS EFIAPI ShadowGetVariable(
         return EFI_SUCCESS;
     }
 
-    if (Ctx->RealVarPpi != 0) {
-        return Ctx->RealVarPpi->GetVariable(
-            Ctx->RealVarPpi, VariableName, VariableGuid, Attributes, DataSize, Data
-        );
-    }
-    return EFI_NOT_FOUND;
-}
-
-static EFI_STATUS EFIAPI ShadowGetNextVariableName(
-    IN CONST EFI_PEI_READ_ONLY_VARIABLE2_PPI *This,
-    IN OUT UINTN *VariableNameSize,
-    IN OUT CHAR16 *VariableName,
-    IN OUT EFI_GUID *VariableGuid
-) {
-    CONST SHADOW_VAR_CONTEXT *Ctx = (CONST SHADOW_VAR_CONTEXT *)This;
-    if (Ctx != 0 && Ctx->RealVarPpi != 0) {
-        return Ctx->RealVarPpi->GetNextVariableName(
-            Ctx->RealVarPpi, VariableNameSize, VariableName, VariableGuid
+    if (Hob->OrigGetVariable != 0) {
+        return Hob->OrigGetVariable(
+            This, VariableName, VariableGuid, Attributes, DataSize, Data
         );
     }
     return EFI_NOT_FOUND;
@@ -346,47 +383,51 @@ static UINT8 CheckAndConsumeIpmiClearCmos(IN CONST EFI_PEI_SERVICES **PeiService
 
 static UINT8 InstallShadowFromVariable(
     IN CONST EFI_PEI_SERVICES **PeiServices,
-    IN EFI_PEI_PPI_DESCRIPTOR *OldDescriptor,
     IN EFI_PEI_READ_ONLY_VARIABLE2_PPI *RealVarPpi,
     IN CONST CHAR16 *VarName
 ) {
     UINTN DataSize = 0;
     UINT32 Attributes = 0;
+    UINTN HobLen;
     EFI_STATUS Status;
-    SHADOW_VAR_CONTEXT *Ctx = 0;
+    ROLLBACK_SHADOW_HOB *Hob = 0;
+
+    if (RealVarPpi->GetVariable == ShadowGetVariable) {
+        return 1;
+    }
 
     Status = RealVarPpi->GetVariable(RealVarPpi, VarName, &gGoldenGuid, &Attributes, &DataSize, 0);
     if (Status != EFI_BUFFER_TOO_SMALL || DataSize < sizeof(ROLLBACK_HEADER) || DataSize > GOLDEN_MAX_CAPACITY) {
         return 0;
     }
 
-    Status = (*PeiServices)->AllocatePool(
-        PeiServices, sizeof(SHADOW_VAR_CONTEXT) + DataSize, (VOID **)&Ctx
+    HobLen = (sizeof(ROLLBACK_SHADOW_HOB) + DataSize + 7U) & ~7U;
+    if (HobLen > 0xFFF8U) {
+        return 0;
+    }
+
+    Status = (*PeiServices)->CreateHob(
+        PeiServices, EFI_HOB_TYPE_GUID_EXTENSION, (UINT16)HobLen, (VOID **)&Hob
     );
-    if (Status != EFI_SUCCESS || Ctx == 0) {
+    if (Status != EFI_SUCCESS || Hob == 0) {
         return 0;
     }
 
     Status = RealVarPpi->GetVariable(
-        RealVarPpi, VarName, &gGoldenGuid, &Attributes, &DataSize, Ctx->SnapshotData
+        RealVarPpi, VarName, &gGoldenGuid, &Attributes, &DataSize, Hob->SnapshotData
     );
     if (Status != EFI_SUCCESS) {
         return 0;
     }
-    if (((CONST ROLLBACK_HEADER *)Ctx->SnapshotData)->Magic != ROLLBACK_MAGIC) {
+    if (((CONST ROLLBACK_HEADER *)Hob->SnapshotData)->Magic != ROLLBACK_MAGIC) {
         return 0;
     }
 
-    Ctx->Ppi.GetVariable = ShadowGetVariable;
-    Ctx->Ppi.GetNextVariableName = ShadowGetNextVariableName;
-    Ctx->RealVarPpi = RealVarPpi;
-    Ctx->SnapshotSize = DataSize;
-    Ctx->Descriptor.Flags = EFI_PEI_PPI_DESCRIPTOR_PPI | EFI_PEI_PPI_DESCRIPTOR_TERMINATE_LIST;
-    Ctx->Descriptor.Guid = (EFI_GUID *)&gReadOnlyVar2PpiGuid;
-    Ctx->Descriptor.Ppi = &Ctx->Ppi;
-
-    Status = (*PeiServices)->ReInstallPpi(PeiServices, OldDescriptor, &Ctx->Descriptor);
-    return Status == EFI_SUCCESS ? 1 : 0;
+    CopyBytes(&Hob->Name, &gGoldenGuid, sizeof(EFI_GUID));
+    Hob->OrigGetVariable = RealVarPpi->GetVariable;
+    Hob->SnapshotSize = DataSize;
+    RealVarPpi->GetVariable = ShadowGetVariable;
+    return 1;
 }
 
 /* ------------------------------------------------------------------ */
@@ -397,7 +438,6 @@ EFI_STATUS EFIAPI RollbackPeiEntry(
     IN EFI_PEI_FILE_HANDLE FileHandle,
     IN CONST EFI_PEI_SERVICES **PeiServices
 ) {
-    EFI_PEI_PPI_DESCRIPTOR *OldDescriptor = 0;
     EFI_PEI_READ_ONLY_VARIABLE2_PPI *RealVarPpi = 0;
     UINT8 Counter;
     UINT8 Done;
@@ -408,9 +448,9 @@ EFI_STATUS EFIAPI RollbackPeiEntry(
     RunOriginalOememSioInit();
 
     Status = (*PeiServices)->LocatePpi(
-        PeiServices, &gReadOnlyVar2PpiGuid, 0, &OldDescriptor, (VOID **)&RealVarPpi
+        PeiServices, &gReadOnlyVar2PpiGuid, 0, 0, (VOID **)&RealVarPpi
     );
-    if (Status != EFI_SUCCESS || OldDescriptor == 0 || RealVarPpi == 0) {
+    if (Status != EFI_SUCCESS || RealVarPpi == 0) {
         return EFI_SUCCESS;
     }
 
@@ -423,10 +463,10 @@ EFI_STATUS EFIAPI RollbackPeiEntry(
 
     /* 1. Explicit remote IPMI `clear-cmos` overrides counter and restores factory defaults. */
     if (CheckAndConsumeIpmiClearCmos(PeiServices)) {
-        if (InstallShadowFromVariable(PeiServices, OldDescriptor, RealVarPpi, gFactoryName)) {
+        if (InstallShadowFromVariable(PeiServices, RealVarPpi, gFactoryName)) {
             RtcWrite(RTC_REG_PENDING, RTC_PENDING_FACTORY);
             PostCode(0xE1);
-        } else if (InstallShadowFromVariable(PeiServices, OldDescriptor, RealVarPpi, gGoldenName)) {
+        } else if (InstallShadowFromVariable(PeiServices, RealVarPpi, gGoldenName)) {
             RtcWrite(RTC_REG_PENDING, RTC_PENDING_GOLDEN);
             PostCode(0xE1);
         }
@@ -439,15 +479,10 @@ EFI_STATUS EFIAPI RollbackPeiEntry(
        before DXE could commit), keep shadowing the same snapshot until DXE commits and clears it. */
     {
         UINT8 Pending = RtcRead(RTC_REG_PENDING);
-        if (Pending == RTC_PENDING_FACTORY) {
-            if (InstallShadowFromVariable(PeiServices, OldDescriptor, RealVarPpi, gFactoryName)) {
-                PostCode(0xE1);
-            }
-            return EFI_SUCCESS;
-        }
-        if (Pending == RTC_PENDING_GOLDEN) {
-            if (InstallShadowFromVariable(PeiServices, OldDescriptor, RealVarPpi, gGoldenName)) {
-                PostCode(0xE2);
+        if (Pending == RTC_PENDING_FACTORY || Pending == RTC_PENDING_GOLDEN) {
+            CONST CHAR16 *Name = (Pending == RTC_PENDING_FACTORY) ? gFactoryName : gGoldenName;
+            if (InstallShadowFromVariable(PeiServices, RealVarPpi, Name)) {
+                PostCode(Pending == RTC_PENDING_FACTORY ? 0xE1 : 0xE2);
             }
             return EFI_SUCCESS;
         }
@@ -464,10 +499,10 @@ EFI_STATUS EFIAPI RollbackPeiEntry(
     }
 
     if (Counter >= ROLLBACK_MAX_FAILS) {
-        if (InstallShadowFromVariable(PeiServices, OldDescriptor, RealVarPpi, gGoldenName)) {
+        if (InstallShadowFromVariable(PeiServices, RealVarPpi, gGoldenName)) {
             RtcWrite(RTC_REG_PENDING, RTC_PENDING_GOLDEN);
             PostCode(0xE2);
-        } else if (InstallShadowFromVariable(PeiServices, OldDescriptor, RealVarPpi, gFactoryName)) {
+        } else if (InstallShadowFromVariable(PeiServices, RealVarPpi, gFactoryName)) {
             RtcWrite(RTC_REG_PENDING, RTC_PENDING_FACTORY);
             PostCode(0xE2);
         }
