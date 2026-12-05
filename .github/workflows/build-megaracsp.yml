@@ -61,10 +61,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Resolve version label
         id: meta
@@ -87,7 +87,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Cache baseline BMC image
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: original/files/megaracsp-bmc.bin
           key: orig-megaracsp-v1-${{ hashFiles('original/manifest.json') }}
@@ -97,7 +97,7 @@ jobs:
 
       - name: Cache uefi-mod-tools
         id: cache-uefi-mod-tools
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: vendor/uefi-mod-tools/install
           key: vendor-uefi-mod-tools-v1-${{ hashFiles('vendor/uefi-mod-tools/fetch.sh', 'vendor/uefi-mod-tools/Dockerfile') }}
@@ -123,12 +123,33 @@ jobs:
           fi
           printf '%s\n' "$INPUT_MAC" > firmware/megaracsp-bmc/eth-mac.txt
 
+      - name: Cache Docker Buildx layers
+        id: cache-buildx
+        uses: actions/cache@v6
+        with:
+          path: /tmp/.buildx-cache-megaracsp
+          key: buildx-megaracsp-v1-${{ hashFiles('firmware/megaracsp-bmc/Dockerfile', 'firmware/megaracsp-bmc/kernel/**', 'firmware/megaracsp-bmc/native-kvm/videocap-src/**', 'firmware/megaracsp-bmc/payload/tools/**') }}
+          restore-keys: |
+            buildx-megaracsp-v1-
+
       - name: Build BMC image
         env:
           REPO_GIT_REF: ${{ steps.meta.outputs.version }}
-          DOCKER_BUILDX_CACHE_FROM: type=gha,scope=megaracsp-bmc
-          DOCKER_BUILDX_CACHE_TO: ${{ github.event_name != 'pull_request' && github.ref_type == 'branch' && 'type=gha,mode=max,scope=megaracsp-bmc' || '' }}
-        run: ./firmware/megaracsp-bmc/build.sh
+          BUILDX_CACHE_HIT: ${{ steps.cache-buildx.outputs.cache-hit }}
+          WRITE_BUILDX_CACHE: ${{ github.event_name != 'pull_request' && github.ref_type == 'branch' }}
+        run: |
+          set -euo pipefail
+          if [[ -f /tmp/.buildx-cache-megaracsp/index.json ]]; then
+            export DOCKER_BUILDX_CACHE_FROM="type=local,src=/tmp/.buildx-cache-megaracsp"
+          fi
+          if [[ "$WRITE_BUILDX_CACHE" == "true" && "$BUILDX_CACHE_HIT" != "true" ]]; then
+            export DOCKER_BUILDX_CACHE_TO="type=local,dest=/tmp/.buildx-cache-megaracsp-new,mode=max"
+          fi
+          ./firmware/megaracsp-bmc/build.sh
+          if [[ -d /tmp/.buildx-cache-megaracsp-new ]]; then
+            rm -rf /tmp/.buildx-cache-megaracsp
+            mv /tmp/.buildx-cache-megaracsp-new /tmp/.buildx-cache-megaracsp
+          fi
 
       - name: Generate checksums and job summary
         env:
@@ -156,7 +177,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload BMC artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: IMB760_BMC_mixa3607_mod
           path: |
