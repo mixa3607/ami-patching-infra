@@ -47,7 +47,7 @@ static int rfb_xvp_operation(struct rfb_client *client, uint8_t operation)
 	switch (operation) {
 	case 2: action = "soft"; break;
 	case 3: action = "cycle"; break;
-	case 4: return rfb_send_xvp(client, 0);
+	case 4: action = "reset"; break;
 	default: return -1;
 	}
 	if (host_ctl_run_power(action, NULL, 0) < 0)

@@ -161,18 +161,22 @@
             </div>
             </div>
 
-            <!-- Shutdown/Reboot -->
-            <input type="image" alt="Shutdown/Reboot" src="app/images/power.svg"
-                id="noVNC_power_button" class="noVNC_button"
-                title="Shutdown/Reboot...">
+            <!-- Host Power -->
+            <input type="image" alt="Host Power" src="app/images/power.svg"
+                id="noVNC_power_button" class="noVNC_button noVNC_hidden"
+                title="Host Power...">
             <div class="noVNC_vcenter">
             <div id="noVNC_power" class="noVNC_panel">
                 <div class="noVNC_heading">
                     <img alt="" src="app/images/power.svg"> Power
                 </div>
-                <input type="button" id="noVNC_shutdown_button" value="Shutdown">
-                <input type="button" id="noVNC_reboot_button" value="Reboot">
-                <input type="button" id="noVNC_reset_button" value="Reset">
+                <p id="noVNC_power_status" class="noVNC_subheading">Status: unknown</p>
+                <input type="button" id="noVNC_power_on_button" value="Power On">
+                <input type="button" id="noVNC_shutdown_button" value="Shutdown (ACPI)">
+                <input type="button" id="noVNC_power_off_button" value="Force Power Off">
+                <input type="button" id="noVNC_reboot_button" value="Power Cycle">
+                <input type="button" id="noVNC_reset_button" value="Hard Reset">
+                <input type="button" id="noVNC_power_refresh_button" value="Refresh Status">
             </div>
             </div>
 

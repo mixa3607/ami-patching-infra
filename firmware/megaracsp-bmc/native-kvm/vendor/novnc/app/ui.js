@@ -46,6 +46,9 @@ const UI = {
     reconnectCallback: null,
     reconnectPassword: null,
 
+    hostPowerAvailable: false,
+    hostPowerBusy: false,
+
     async start(options={}) {
         UI.customSettings = options.settings || {};
         if (UI.customSettings.defaults === undefined) {
@@ -130,6 +133,7 @@ const UI = {
         UI.openControlbar();
 
         UI.updateVisualState('init');
+        UI.checkHostPowerAvailability();
 
         document.documentElement.classList.remove("noVNC_loading");
 
@@ -309,12 +313,18 @@ const UI = {
     },
 
     addMachineHandlers() {
+        document.getElementById("noVNC_power_on_button")
+            .addEventListener('click', () => UI.sendHostPowerAction('on', 'Power On', null));
         document.getElementById("noVNC_shutdown_button")
-            .addEventListener('click', () => UI.rfb.machineShutdown());
+            .addEventListener('click', () => UI.sendHostPowerAction('soft', 'Shutdown (ACPI)', null));
+        document.getElementById("noVNC_power_off_button")
+            .addEventListener('click', () => UI.sendHostPowerAction('off', 'Force Power Off', 'Force power off the host immediately?'));
         document.getElementById("noVNC_reboot_button")
-            .addEventListener('click', () => UI.rfb.machineReboot());
+            .addEventListener('click', () => UI.sendHostPowerAction('cycle', 'Power Cycle', 'Power cycle the host now?'));
         document.getElementById("noVNC_reset_button")
-            .addEventListener('click', () => UI.rfb.machineReset());
+            .addEventListener('click', () => UI.sendHostPowerAction('reset', 'Hard Reset', 'Hard reset the host immediately?'));
+        document.getElementById("noVNC_power_refresh_button")
+            .addEventListener('click', () => UI.refreshHostPowerStatus());
         document.getElementById("noVNC_power_button")
             .addEventListener('click', UI.togglePowerPanel);
     },
@@ -927,6 +937,7 @@ const UI = {
             .classList.add("noVNC_open");
         document.getElementById('noVNC_power_button')
             .classList.add("noVNC_selected");
+        UI.refreshHostPowerStatus();
     },
 
     closePowerPanel() {
@@ -945,11 +956,89 @@ const UI = {
         }
     },
 
+    async checkHostPowerAvailability() {
+        try {
+            const resp = await fetch('/kvm/status', { cache: 'no-store' });
+            if (resp.ok) {
+                const data = await resp.json();
+                UI.hostPowerAvailable = data && data.power_control === true;
+            }
+        } catch (err) {
+            Log.Debug("Host power status probe failed: " + err);
+        }
+        UI.updatePowerButton();
+    },
+
+    async refreshHostPowerStatus() {
+        const el = document.getElementById('noVNC_power_status');
+        if (!el) return;
+        el.textContent = 'Status: checking...';
+        try {
+            const resp = await fetch('/host/status', { cache: 'no-store' });
+            if (resp.ok) {
+                const data = await resp.json();
+                if (data && data.power === 'on') {
+                    el.textContent = 'Status: ON';
+                    return;
+                }
+                if (data && data.power === 'off') {
+                    el.textContent = 'Status: OFF';
+                    return;
+                }
+            }
+        } catch (err) {
+            Log.Error("Failed to read /host/status: " + err);
+        }
+        el.textContent = 'Status: unknown';
+    },
+
+    setPowerButtonsDisabled(disabled) {
+        const ids = [
+            'noVNC_power_on_button',
+            'noVNC_shutdown_button',
+            'noVNC_power_off_button',
+            'noVNC_reboot_button',
+            'noVNC_reset_button',
+            'noVNC_power_refresh_button',
+        ];
+        for (const id of ids) {
+            const el = document.getElementById(id);
+            if (el) el.disabled = disabled;
+        }
+    },
+
+    async sendHostPowerAction(action, label, confirmText) {
+        if (UI.hostPowerBusy) return;
+        if (confirmText && !window.confirm(confirmText)) return;
+        UI.hostPowerBusy = true;
+        UI.setPowerButtonsDisabled(true);
+        UI.showStatus('Sending ' + label + '...', 'normal', 3000);
+        try {
+            const resp = await fetch('/host/power', {
+                method: 'POST',
+                body: action,
+                cache: 'no-store',
+            });
+            if (!resp.ok) {
+                throw Error('HTTP ' + resp.status);
+            }
+            UI.showStatus(label + ' sent', 'normal', 4000);
+            UI.closePowerPanel();
+            setTimeout(() => UI.refreshHostPowerStatus(), 2000);
+        } catch (err) {
+            Log.Error("Host power action '" + action + "' failed: " + err);
+            UI.showStatus(label + ' failed: ' + err, 'error', 5000);
+        } finally {
+            UI.hostPowerBusy = false;
+            UI.setPowerButtonsDisabled(false);
+        }
+    },
+
     // Disable/enable power button
     updatePowerButton() {
-        if (UI.connected &&
-            UI.rfb.capabilities.power &&
-            !UI.rfb.viewOnly) {
+        const viewOnly = UI.rfb ? UI.rfb.viewOnly : false;
+        const rfbPower = UI.connected && UI.rfb && UI.rfb.capabilities.power;
+        if ((UI.hostPowerAvailable || rfbPower) && !viewOnly) {
             document.getElementById('noVNC_power_button')
                 .classList.remove("noVNC_hidden");
         } else {

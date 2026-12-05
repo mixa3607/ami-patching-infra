@@ -12,6 +12,8 @@
 
 static struct {
 	const char *power_helper;
+	bool last_power_known;
+	bool last_power_on;
 	pthread_mutex_t power_lock;
 } host_ctl = {
 	.power_lock = PTHREAD_MUTEX_INITIALIZER,
@@ -84,10 +86,13 @@ int host_ctl_run_power(const char *action, char *output, size_t output_size)
 		if (errno != EINTR)
 			goto out;
 	}
-	if (WIFEXITED(status) && WEXITSTATUS(status) == 0)
+	if (WIFEXITED(status) && WEXITSTATUS(status) == 0) {
 		result = 0;
-	else
+		if (strcmp(action, "status") != 0)
+			video_reset_state();
+	} else {
 		errno = EIO;
+	}
 out:
 	if (pipe_fds[0] >= 0)
 		close(pipe_fds[0]);
@@ -111,7 +116,13 @@ int host_ctl_refresh_power_status(bool *power_on)
 		errno = EPROTO;
 		return -1;
 	}
-	video_set_power_state(on);
+	pthread_mutex_lock(&host_ctl.power_lock);
+	if (!host_ctl.last_power_known || host_ctl.last_power_on != on) {
+		host_ctl.last_power_known = true;
+		host_ctl.last_power_on = on;
+		video_reset_state();
+	}
+	pthread_mutex_unlock(&host_ctl.power_lock);
 	*power_on = on;
 	return 0;
 }

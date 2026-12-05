@@ -34,8 +34,11 @@ while :; do
 done
 
 cd "$SELF_DIR" || exit 1
+set -- --web-root "$PWD/vendor" --auth-file "$AUTH_FILE"
+if [ -x "$PWD/ami-power-helper" ]; then
+	set -- "$@" --power-helper "$PWD/ami-power-helper"
+fi
 AMI_KVM_SERVER="$PWD/ami-kvm-server" \
 CUSTOM_VIDEOCAP_KO="$PWD/videocap.ko" \
-"$PWD/run-ami-kvm-with-videocap.sh" \
-	--web-root "$PWD/vendor" --auth-file "$AUTH_FILE" >> "$LOGFILE" 2>&1 &
+"$PWD/run-ami-kvm-with-videocap.sh" "$@" >> "$LOGFILE" 2>&1 &
 printf '%s\n' "$!" > "$PIDFILE"

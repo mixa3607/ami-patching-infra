@@ -58,13 +58,16 @@ $(BUILD_DIR)/server/%.o: $(SERVER_DIR)/%.c $(SERVER_HDRS) | $(BUILD_DIR)/server
 $(BUILD_DIR)/ami-kvm-server: $(SERVER_OBJS) | $(BUILD_DIR)
 	$(CC) $(CFLAGS) -pthread $(LDFLAGS) -o $@ $(SERVER_OBJS)
 
-$(BUILD_DIR)/ami-power-helper: ami-power-helper.c ami-power-helper-start.S | $(BUILD_DIR)
+$(BUILD_DIR)/libipmi.so.3: libipmi-stub.c | $(BUILD_DIR)
+	$(CC) $(CFLAGS) -fPIC -nostdlib -shared -Wl,-soname,libipmi.so.3 -o $@ libipmi-stub.c
+
+$(BUILD_DIR)/ami-power-helper: ami-power-helper.c ami-power-helper-start.S $(BUILD_DIR)/libipmi.so.3 | $(BUILD_DIR)
 	$(CC) $(CFLAGS) -fno-stack-protector -fno-builtin -fPIC -c -o $(BUILD_DIR)/ami-power-helper.o ami-power-helper.c
 	$(CC) -fPIC -c -o $(BUILD_DIR)/ami-power-helper-start.o ami-power-helper-start.S
 	$(CROSS_COMPILE)ld -o $@ -e _start -dynamic-linker /lib/ld-linux.so.3 \
 		--allow-shlib-undefined -rpath /usr/local/lib:/usr/lib:/lib \
-		-L$(FIRMWARE_ROOT)/usr/local/lib \
-		$(BUILD_DIR)/ami-power-helper-start.o $(BUILD_DIR)/ami-power-helper.o -l:libipmi.so.3.53.0
+		-L$(BUILD_DIR) \
+		$(BUILD_DIR)/ami-power-helper-start.o $(BUILD_DIR)/ami-power-helper.o -l:libipmi.so.3
 
 test: | $(BUILD_DIR)
 	$(HOST_CC) -O1 -g -std=c11 -Wall -Wextra -Werror -Wshadow -fsanitize=address,undefined \
@@ -76,8 +79,8 @@ test: | $(BUILD_DIR)
 		$(SERVER_DIR)/ws.c
 	./$(BUILD_DIR)/protocol_test
 
-check: $(BUILD_DIR)/ami-kvm-server test
-	file $(BUILD_DIR)/ami-kvm-server
+check: $(BUILD_DIR)/ami-kvm-server $(BUILD_DIR)/ami-power-helper test
+	file $(BUILD_DIR)/ami-kvm-server $(BUILD_DIR)/ami-power-helper
 	sh -n run-ami-kvm-with-videocap.sh
 
 clean:

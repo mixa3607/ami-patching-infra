@@ -30,8 +30,6 @@ static struct {
 	uint16_t height;
 	bool online;
 	bool force_pending;
-	bool power_known;
-	bool power_on;
 	uint64_t generation;
 	time_t last_restart;
 	uint64_t frame_sequence;
@@ -100,10 +98,6 @@ static int capture_jpeg_locked(struct capture_frame *frame, bool force_full)
 	int result = -1;
 
 	memset(frame, 0, sizeof(*frame));
-	if (video.power_known && !video.power_on) {
-		errno = ENODATA;
-		return -1;
-	}
 	if (force_full && !video.force_pending && start_capture_locked() < 0)
 		goto out;
 	if (!force_full && !video.online && time(NULL) != video.last_restart &&
@@ -270,10 +264,14 @@ int video_init(const char *video_device, const char *jpeg_mode_path,
 	video.jpeg_quality_path = jpeg_quality_path;
 	video.jpeg_quality = jpeg_quality;
 	pthread_mutex_lock(&video.lock);
-	if ((!video.power_known || video.power_on) && start_capture_locked() < 0) {
-		pthread_mutex_unlock(&video.lock);
-		kvm_log("cannot start persistent video capture: %s", strerror(errno));
-		return -1;
+	if (start_capture_locked() < 0) {
+		if (errno == ENODATA || errno == EAGAIN) {
+			kvm_log("initial video capture deferred (host video inactive); will retry on demand");
+		} else {
+			pthread_mutex_unlock(&video.lock);
+			kvm_log("cannot start persistent video capture: %s", strerror(errno));
+			return -1;
+		}
 	}
 	pthread_mutex_unlock(&video.lock);
 	return 0;
@@ -300,16 +298,12 @@ void video_shutdown(void)
 	}
 }
 
-void video_set_power_state(bool power_on)
+void video_reset_state(void)
 {
 	pthread_mutex_lock(&video.lock);
-	if (!video.power_known || video.power_on != power_on) {
-		video.online = false;
-		video.force_pending = false;
-		video.last_restart = 0;
-	}
-	video.power_known = true;
-	video.power_on = power_on;
+	video.online = false;
+	video.force_pending = false;
+	video.last_restart = 0;
 	pthread_mutex_unlock(&video.lock);
 }
 

@@ -69,7 +69,7 @@ RUN /workspace/firmware/megaracsp-bmc/payload/tools/build.sh \
 COPY native-kvm/ /workspace/firmware/megaracsp-bmc/native-kvm/
 COPY payload/ /workspace/firmware/megaracsp-bmc/payload/
 
-RUN make -C /workspace/firmware/megaracsp-bmc/native-kvm build/ami-kvm-server \
+RUN make -C /workspace/firmware/megaracsp-bmc/native-kvm build/ami-kvm-server build/ami-power-helper \
     && arm-linux-gnueabi-gcc -Os -ffreestanding -fno-builtin -fno-stack-protector \
         -fno-unwind-tables -fno-asynchronous-unwind-tables -nostdlib -static -s \
         -Wl,-e,_start -o /tmp/payload-loop \
@@ -84,6 +84,8 @@ RUN mkdir -p /workspace/firmware/megaracsp-bmc/work/payloads/native-kvm/vendor /
         /workspace/firmware/megaracsp-bmc/work/payloads/native-kvm/init.sh \
     && cp /workspace/firmware/megaracsp-bmc/native-kvm/build/ami-kvm-server \
         /workspace/firmware/megaracsp-bmc/work/payloads/native-kvm/ami-kvm-server \
+    && cp /workspace/firmware/megaracsp-bmc/native-kvm/build/ami-power-helper \
+        /workspace/firmware/megaracsp-bmc/work/payloads/native-kvm/ami-power-helper \
     && cp /workspace/firmware/megaracsp-bmc/native-kvm/run-ami-kvm-with-videocap.sh \
         /workspace/firmware/megaracsp-bmc/work/payloads/native-kvm/run-ami-kvm-with-videocap.sh \
     && cp /workspace/firmware/megaracsp-bmc/native-kvm/videocap-src/videocap.ko \
@@ -97,6 +99,7 @@ RUN mkdir -p /workspace/firmware/megaracsp-bmc/work/payloads/native-kvm/vendor /
     && cp /tmp/dio /workspace/firmware/megaracsp-bmc/work/payloads/dio/dio \
     && chmod 755 /workspace/firmware/megaracsp-bmc/work/payloads/native-kvm/init.sh \
         /workspace/firmware/megaracsp-bmc/work/payloads/native-kvm/ami-kvm-server \
+        /workspace/firmware/megaracsp-bmc/work/payloads/native-kvm/ami-power-helper \
         /workspace/firmware/megaracsp-bmc/work/payloads/native-kvm/run-ami-kvm-with-videocap.sh \
         /workspace/firmware/megaracsp-bmc/work/payloads/dio/dio \
         /workspace/firmware/megaracsp-bmc/work/payloads/dio/dio.sh

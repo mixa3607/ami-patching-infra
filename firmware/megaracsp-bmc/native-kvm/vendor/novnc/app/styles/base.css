@@ -575,11 +575,12 @@ html {
     padding: 10px;
 }
 
-/* Shutdown/Reboot */
-:root:not(.noVNC_connected) #noVNC_power_button {
-    display: none;
-}
+/* Host Power */
 #noVNC_power {
+}
+#noVNC_power_status {
+    margin: 0 0 8px 0;
+    font-weight: bold;
 }
 #noVNC_power_buttons {
     display: none;
@@ -587,6 +588,7 @@ html {
 
 #noVNC_power input[type=button] {
     width: 100%;
+    margin-bottom: 6px;
 }
 
 /* Clipboard */

@@ -22,7 +22,7 @@ struct capture_frame {
 int video_init(const char *video_device, const char *jpeg_mode_path,
 	const char *jpeg_quality_path, unsigned jpeg_quality);
 void video_shutdown(void);
-void video_set_power_state(bool power_on);
+void video_reset_state(void);
 bool video_is_online(void);
 void video_get_dimensions(uint16_t *width, uint16_t *height);
 void video_free_frame(struct capture_frame *frame);

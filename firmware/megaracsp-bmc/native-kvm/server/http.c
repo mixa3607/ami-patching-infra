@@ -170,10 +170,12 @@ static void serve_web_file(int client_fd, const char *request_path)
 
 static void serve_kvm_status(int fd)
 {
-	char body[96];
-	int length = snprintf(body, sizeof(body), "{\"video\":\"%s\",\"input\":\"%s\"}\n",
+	char body[128];
+	int length = snprintf(body, sizeof(body),
+		"{\"video\":\"%s\",\"input\":\"%s\",\"power_control\":%s}\n",
 		video_is_online() ? "active" : "unavailable",
-		input_is_enabled() ? "enabled" : "disabled");
+		input_is_enabled() ? "enabled" : "disabled",
+		host_ctl_has_power_helper() ? "true" : "false");
 	if (length < 0 || (size_t)length >= sizeof(body))
 		http_send_response(fd, 500, "Internal Server Error", "text/plain", "status failed\n", 14);
 	else
@@ -197,7 +199,9 @@ static bool route_host(int fd, const char *method, const char *path, const char 
 		const char *action = NULL;
 		if (body_length == 2 && memcmp(body, "on", 2) == 0) action = "on";
 		if (body_length == 3 && memcmp(body, "off", 3) == 0) action = "off";
+		if (body_length == 4 && memcmp(body, "soft", 4) == 0) action = "soft";
 		if (body_length == 5 && memcmp(body, "cycle", 5) == 0) action = "cycle";
+		if (body_length == 5 && memcmp(body, "reset", 5) == 0) action = "reset";
 		if (action == NULL)
 			http_send_response(fd, 400, "Bad Request", "text/plain", "invalid power action\n", 21);
 		else if (host_ctl_run_power(action, NULL, 0) < 0)

@@ -82,8 +82,11 @@ normalized, Latin-1 characters outside ASCII become `?`, and unsupported control
 characters are skipped. Repeated key-down messages for an already-held key are
 ignored, preventing duplicate iUSB reports from browser autorepeat.
 
-Native KVM is currently deployed without a power helper. noVNC provides video and
-keyboard/mouse only; it does not expose host power controls.
+Native KVM deploys `ami-power-helper` (linked against a stub matching
+`/usr/local/lib/libipmi.so.3.53.0` using local UDS `AUTH_BYPASS` mode) and
+passes `--power-helper` from `init.sh`. noVNC exposes host power status plus
+`Power On`, `Shutdown (ACPI)`, `Force Power Off`, `Power Cycle`, and `Hard Reset`
+controls backed by `GET /host/status`, `POST /host/power`, and RFB XVP.
 
 ### IMB760 power stack
 
