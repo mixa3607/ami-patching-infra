@@ -13,6 +13,7 @@ import { McodesStage } from './stages/mcodes.ts';
 import { NvarDefaultsStage } from './stages/nvar-defaults.ts';
 import { NvramEraseStage } from './stages/nvram-erase.ts';
 import { PrepareStage } from './stages/prepare.ts';
+import { RollbackStage } from './stages/rollback.ts';
 import { SctStage } from './stages/sct.ts';
 import { SetupDataStage } from './stages/setup-data.ts';
 import { VerifyStage } from './stages/verify.ts';
@@ -31,6 +32,7 @@ const stages: readonly Stage<BuildContext>[] = [
   new NvramEraseStage(),
   new McodesStage(),
   new BridgeStage(),
+  new RollbackStage(),
   new VerifyStage(),
   new ExportBinStage(),
   new ExportIsoStage(),

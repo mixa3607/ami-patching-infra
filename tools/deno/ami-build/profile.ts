@@ -109,6 +109,15 @@ const profileSchema = z.strictObject({
     efi: fileName,
     firmwarePath: uefiPathSchema,
   }),
+  rollback: z.strictObject({
+    component: relativePath,
+    dxeEfi: fileName,
+    peiEfi: fileName,
+    peiFlatEfi: fileName,
+    dxeFirmwarePath: uefiPathSchema,
+    peiFirmwarePath: uefiPathSchema,
+    peiDepexPath: uefiPathSchema,
+  }),
   exportBin: z.strictObject({
     romName: artifactFileName('.rom'),
   }),

@@ -6,7 +6,7 @@ Modded Axiomtek IMB760 AMI Aptio V1.00 BIOS build driven by
 ## Pipeline stages
 
 `prepare` -> `dmi` -> `logos` -> `nvar-defaults` -> `setup-data` -> `sct` ->
-`nvram-erase` -> `mcodes` -> `bridge` -> `export-bin` -> `export-iso`.
+`nvram-erase` -> `mcodes` -> `bridge` -> `rollback` -> `verify` -> `export-bin` -> `export-iso`.
 
 ## Build
 
@@ -28,4 +28,5 @@ Outputs are written to `firmware/ami-bios/build/<version>/`:
 
 - [`patches/`](patches/) — NVAR defaults, SetupData, and SCT IFR patch documents.
 - [`logos/`](logos/) — annotated boot logo BMPs.
-- [`components/bios-state-lab-bridge/`](components/bios-state-lab-bridge/README.md) — runtime DXE bridge replacing `AmiRedFishApi`.
+- [`components/bios-state-lab-bridge/`](components/bios-state-lab-bridge/README.md) — runtime DXE bridge replacing `AmiRedFishApi` (supports `AUTO_RESET`).
+- [`components/bios-state-rollback/`](components/bios-state-rollback/) — pre-memory PEI watchdog + IPMI `clear-cmos` reset (`OememPei`) and DXE golden/factory snapshot manager (`UsbOcUpdateDxeNeonCityEPRP`).
