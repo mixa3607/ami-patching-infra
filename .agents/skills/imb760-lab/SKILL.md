@@ -153,7 +153,7 @@ Always inspect state **before** power-cycling: check `lab:power status`, `ipmito
 
 Reference notes and measured run: [`research/bmc-flashing-lxflash/README.md`](../../../research/bmc-flashing-lxflash/README.md).
 
-1. **Set the real BMC MAC before building**: write `<bmc.mac>` into gitignored `firmware/megaracsp-bmc/eth-mac.txt` and verify `"mac"` in `manifest.json` (default `aa:bb:cc:dd:ee:ff` will break DHCP/FQDN).
+1. **Set the real BMC MAC before building**: write `<bmc.mac>` into gitignored `firmware/megaracsp-bmc/eth-mac.txt` and verify `"mac"` in `manifest.json` (default `de:ad:be:ef:07:60` will break DHCP/FQDN).
 2. Copy the new 32 MiB (`33554432` bytes) `.bin` image into `host.flash.bmc_flash_dir` and verify both exact size and SHA-256 on the host.
 3. **Always feed `'y'` and disable stdout buffering**: `socflash_x64` prompts `Press y to continue if you are agree ....` and hangs forever in `read(0)` over non-interactive SSH without printing the buffered prompt. Combine backup and flash into **one** command (even a read-only `of=` backup halts the BMC ARM core and triggers a WDT reset):
    ```bash

@@ -1,0 +1,204 @@
+name: Build AMI BIOS
+
+on:
+  push:
+    branches:
+      - master
+      - v2
+    paths:
+      - 'firmware/ami-bios/**'
+      - 'tools/deno/deno.json'
+      - 'tools/deno/deno.lock'
+      - 'tools/deno/lib/**'
+      - 'tools/deno/ami-build/**'
+      - 'tools/uefitool-ne-cli/**'
+      - 'tools/uefitool-oe-cli/**'
+      - 'vendor/uefitool-ne/**'
+      - 'vendor/uefitool-oe/**'
+      - 'vendor/ifrextractor/**'
+      - 'vendor/uefi-mod-tools/**'
+      - 'vendor/cpumicrocodes/**'
+      - 'original/manifest.json'
+      - 'original/fetch.sh'
+      - 'original/check.sh'
+      - '.github/workflows/build-ami.yml'
+  pull_request:
+    branches:
+      - master
+    paths:
+      - 'firmware/ami-bios/**'
+      - 'tools/deno/deno.json'
+      - 'tools/deno/deno.lock'
+      - 'tools/deno/lib/**'
+      - 'tools/deno/ami-build/**'
+      - 'tools/uefitool-ne-cli/**'
+      - 'tools/uefitool-oe-cli/**'
+      - 'vendor/uefitool-ne/**'
+      - 'vendor/uefitool-oe/**'
+      - 'vendor/ifrextractor/**'
+      - 'vendor/uefi-mod-tools/**'
+      - 'vendor/cpumicrocodes/**'
+      - 'original/manifest.json'
+      - 'original/fetch.sh'
+      - 'original/check.sh'
+      - '.github/workflows/build-ami.yml'
+  workflow_dispatch:
+    inputs:
+      ref_version:
+        description: 'Optional artifact version label (defaults to short commit SHA)'
+        required: false
+        default: ''
+  workflow_call:
+    inputs:
+      ref_version:
+        description: 'Artifact version label'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-ami-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  build:
+    name: Build patched AMI BIOS
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Resolve version label
+        id: meta
+        env:
+          INPUT_REF_VERSION: ${{ inputs.ref_version }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$INPUT_REF_VERSION" ]]; then
+            version="$INPUT_REF_VERSION"
+          elif [[ "${GITHUB_REF_TYPE:-}" == "tag" ]]; then
+            version="${GITHUB_REF_NAME}"
+          else
+            version="$(git rev-parse --short HEAD)"
+          fi
+          version="${version//+/}"
+          if [[ ! "$version" =~ ^[A-Za-z0-9._-]+$ ]]; then
+            echo "Invalid version label: $version" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Cache baseline BIOS files
+        uses: actions/cache@v4
+        with:
+          path: |
+            original/files/ami-bios.bin
+            original/files/AfuEfix64.efi
+          key: orig-ami-v1-${{ hashFiles('original/manifest.json') }}
+
+      - name: Fetch and verify baseline BIOS files
+        run: ./original/fetch.sh ami-bios.bin AfuEfix64.efi
+
+      - name: Cache ifrextractor
+        id: cache-ifrextractor
+        uses: actions/cache@v4
+        with:
+          path: vendor/ifrextractor/install
+          key: vendor-ifrextractor-v1-${{ hashFiles('vendor/ifrextractor/fetch.sh', 'vendor/ifrextractor/Dockerfile') }}
+
+      - name: Build ifrextractor
+        if: steps.cache-ifrextractor.outputs.cache-hit != 'true'
+        run: ./vendor/ifrextractor/fetch.sh
+
+      - name: Cache uefi-mod-tools
+        id: cache-uefi-mod-tools
+        uses: actions/cache@v4
+        with:
+          path: vendor/uefi-mod-tools/install
+          key: vendor-uefi-mod-tools-v1-${{ hashFiles('vendor/uefi-mod-tools/fetch.sh', 'vendor/uefi-mod-tools/Dockerfile') }}
+
+      - name: Build uefi-mod-tools
+        if: steps.cache-uefi-mod-tools.outputs.cache-hit != 'true'
+        run: ./vendor/uefi-mod-tools/fetch.sh
+
+      - name: Cache LGA4189 microcodes
+        id: cache-cpumicrocodes
+        uses: actions/cache@v4
+        with:
+          path: vendor/cpumicrocodes/install
+          key: vendor-cpumicrocodes-v1-${{ hashFiles('vendor/cpumicrocodes/fetch.sh') }}
+
+      - name: Fetch LGA4189 microcodes
+        if: steps.cache-cpumicrocodes.outputs.cache-hit != 'true'
+        run: ./vendor/cpumicrocodes/fetch.sh
+
+      - name: Cache uefitool-ne-cli
+        id: cache-ne-cli
+        uses: actions/cache@v4
+        with:
+          path: tools/uefitool-ne-cli/install
+          key: tool-uefitool-ne-cli-v1-${{ hashFiles('vendor/uefitool-ne/fetch.sh', 'tools/uefitool-ne-cli/**') }}
+
+      - name: Build uefitool-ne-cli
+        if: steps.cache-ne-cli.outputs.cache-hit != 'true'
+        run: ./tools/uefitool-ne-cli/build.sh
+
+      - name: Cache uefitool-oe-cli
+        id: cache-oe-cli
+        uses: actions/cache@v4
+        with:
+          path: tools/uefitool-oe-cli/install
+          key: tool-uefitool-oe-cli-v1-${{ hashFiles('vendor/uefitool-oe/fetch.sh', 'tools/uefitool-oe-cli/**') }}
+
+      - name: Build uefitool-oe-cli
+        if: steps.cache-oe-cli.outputs.cache-hit != 'true'
+        run: ./tools/uefitool-oe-cli/build.sh
+
+      - name: Build patched BIOS
+        env:
+          REPO_GIT_REF: ${{ steps.meta.outputs.version }}
+          DOCKER_BUILDX_CACHE_FROM: type=gha,scope=ami-bios
+          DOCKER_BUILDX_CACHE_TO: ${{ github.event_name != 'pull_request' && github.ref_type == 'branch' && 'type=gha,mode=max,scope=ami-bios' || '' }}
+        run: ./firmware/ami-bios/build.sh
+
+      - name: Generate checksums and job summary
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          out="firmware/ami-bios/build/$VERSION"
+          (
+            cd "$out"
+            sha256sum \
+              "IMB760_BIOS_AMI_mixa3607_mod-$VERSION.rom" \
+              "IMB760_BIOS_AMI_mixa3607_mod-$VERSION.iso" \
+              manifest.json > SHA256SUMS
+          )
+          {
+            echo "### AMI BIOS \`$VERSION\`"
+            echo ""
+            echo "| File | Size | SHA-256 |"
+            echo "| --- | ---: | --- |"
+            while read -r hash file; do
+              size="$(stat -c '%s' "$out/$file")"
+              printf '| `%s` | `%s` | `%s` |\n' "$file" "$size" "$hash"
+            done < "$out/SHA256SUMS"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload BIOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: IMB760_BIOS_AMI_mod
+          path: |
+            firmware/ami-bios/build/${{ steps.meta.outputs.version }}/IMB760_BIOS_AMI_mixa3607_mod-*.rom
+            firmware/ami-bios/build/${{ steps.meta.outputs.version }}/IMB760_BIOS_AMI_mixa3607_mod-*.iso
+            firmware/ami-bios/build/${{ steps.meta.outputs.version }}/manifest.json
+            firmware/ami-bios/build/${{ steps.meta.outputs.version }}/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30

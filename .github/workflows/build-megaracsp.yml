@@ -1,0 +1,167 @@
+name: Build MegaRAC SP
+
+on:
+  push:
+    branches:
+      - master
+      - v2
+    paths:
+      - 'firmware/megaracsp-bmc/**'
+      - 'tools/deno/deno.json'
+      - 'tools/deno/deno.lock'
+      - 'tools/deno/lib/**'
+      - 'tools/deno/megaracsp-build/**'
+      - 'vendor/uefi-mod-tools/**'
+      - 'original/manifest.json'
+      - 'original/fetch.sh'
+      - 'original/check.sh'
+      - '.github/workflows/build-megaracsp.yml'
+  pull_request:
+    branches:
+      - master
+    paths:
+      - 'firmware/megaracsp-bmc/**'
+      - 'tools/deno/deno.json'
+      - 'tools/deno/deno.lock'
+      - 'tools/deno/lib/**'
+      - 'tools/deno/megaracsp-build/**'
+      - 'vendor/uefi-mod-tools/**'
+      - 'original/manifest.json'
+      - 'original/fetch.sh'
+      - 'original/check.sh'
+      - '.github/workflows/build-megaracsp.yml'
+  workflow_dispatch:
+    inputs:
+      mac:
+        description: 'BMC MAC address (unicast, colon-separated hex)'
+        required: false
+        default: 'de:ad:be:ef:07:60'
+      ref_version:
+        description: 'Optional artifact version label (defaults to short commit SHA)'
+        required: false
+        default: ''
+  workflow_call:
+    inputs:
+      ref_version:
+        description: 'Artifact version label'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-megaracsp-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  build:
+    name: Build patched MegaRAC SP BMC
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Resolve version label
+        id: meta
+        env:
+          INPUT_REF_VERSION: ${{ inputs.ref_version }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$INPUT_REF_VERSION" ]]; then
+            version="$INPUT_REF_VERSION"
+          elif [[ "${GITHUB_REF_TYPE:-}" == "tag" ]]; then
+            version="${GITHUB_REF_NAME}"
+          else
+            version="$(git rev-parse --short HEAD)"
+          fi
+          version="${version//+/}"
+          if [[ ! "$version" =~ ^[A-Za-z0-9._-]+$ ]]; then
+            echo "Invalid version label: $version" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Cache baseline BMC image
+        uses: actions/cache@v4
+        with:
+          path: original/files/megaracsp-bmc.bin
+          key: orig-megaracsp-v1-${{ hashFiles('original/manifest.json') }}
+
+      - name: Fetch and verify baseline BMC image
+        run: ./original/fetch.sh megaracsp-bmc.bin
+
+      - name: Cache uefi-mod-tools
+        id: cache-uefi-mod-tools
+        uses: actions/cache@v4
+        with:
+          path: vendor/uefi-mod-tools/install
+          key: vendor-uefi-mod-tools-v1-${{ hashFiles('vendor/uefi-mod-tools/fetch.sh', 'vendor/uefi-mod-tools/Dockerfile') }}
+
+      - name: Build uefi-mod-tools
+        if: steps.cache-uefi-mod-tools.outputs.cache-hit != 'true'
+        run: ./vendor/uefi-mod-tools/fetch.sh
+
+      - name: Configure BMC MAC address
+        if: github.event_name == 'workflow_dispatch' && inputs.mac != ''
+        env:
+          INPUT_MAC: ${{ inputs.mac }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$INPUT_MAC" =~ ^[[:xdigit:]]{2}(:[[:xdigit:]]{2}){5}$ ]]; then
+            echo "Invalid MAC address format: $INPUT_MAC" >&2
+            exit 1
+          fi
+          first_octet=$((16#${INPUT_MAC%%:*}))
+          if (( (first_octet & 1) != 0 )); then
+            echo "Invalid MAC address (multicast bit must be 0): $INPUT_MAC" >&2
+            exit 1
+          fi
+          printf '%s\n' "$INPUT_MAC" > firmware/megaracsp-bmc/eth-mac.txt
+
+      - name: Build BMC image
+        env:
+          REPO_GIT_REF: ${{ steps.meta.outputs.version }}
+          DOCKER_BUILDX_CACHE_FROM: type=gha,scope=megaracsp-bmc
+          DOCKER_BUILDX_CACHE_TO: ${{ github.event_name != 'pull_request' && github.ref_type == 'branch' && 'type=gha,mode=max,scope=megaracsp-bmc' || '' }}
+        run: ./firmware/megaracsp-bmc/build.sh
+
+      - name: Generate checksums and job summary
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          out="firmware/megaracsp-bmc/build/$VERSION"
+          release_ver="$(tr -d '\r\n' < firmware/megaracsp-bmc/version.txt)"
+          (
+            cd "$out"
+            sha256sum \
+              "IMB760_BMC_mixa3607_mod-${release_ver}-${VERSION}.bin" \
+              manifest.json > SHA256SUMS
+          )
+          mac="$(jq -r '.mac' "$out/manifest.json")"
+          {
+            echo "### MegaRAC SP BMC \`$release_ver-$VERSION\` (MAC: \`$mac\`)"
+            echo ""
+            echo "| File | Size | SHA-256 |"
+            echo "| --- | ---: | --- |"
+            while read -r hash file; do
+              size="$(stat -c '%s' "$out/$file")"
+              printf '| `%s` | `%s` | `%s` |\n' "$file" "$size" "$hash"
+            done < "$out/SHA256SUMS"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload BMC artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: IMB760_BMC_mixa3607_mod
+          path: |
+            firmware/megaracsp-bmc/build/${{ steps.meta.outputs.version }}/IMB760_BMC_mixa3607_mod-*.bin
+            firmware/megaracsp-bmc/build/${{ steps.meta.outputs.version }}/manifest.json
+            firmware/megaracsp-bmc/build/${{ steps.meta.outputs.version }}/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30

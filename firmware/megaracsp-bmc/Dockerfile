@@ -105,13 +105,17 @@ RUN mkdir -p /workspace/firmware/megaracsp-bmc/work/payloads/native-kvm/vendor /
         /workspace/firmware/megaracsp-bmc/work/payloads/dio/dio.sh
 
 COPY --from=orig /megaracsp-bmc.bin /workspace/original/files/megaracsp-bmc.bin
+
 COPY --from=deno_ws / /workspace/tools/deno/
+RUN cd /workspace/tools/deno && deno cache megaracsp-build/build.ts
+
 COPY partitions.json profile.yaml eth-mac*.txt version.txt /workspace/firmware/megaracsp-bmc/
 
 ARG REPO_GIT_REF=build
+ARG SOURCE_DATE_EPOCH=0
 
 RUN cd /workspace/tools/deno \
-    && REPO_GIT_REF="$REPO_GIT_REF" deno task megaracsp:build \
+    && REPO_GIT_REF="$REPO_GIT_REF" SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" deno task megaracsp:build \
         --payloads-dir /workspace/firmware/megaracsp-bmc/work/payloads \
         --payload-loop /tmp/payload-loop
 

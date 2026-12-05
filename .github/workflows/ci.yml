@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+      - v2
+  pull_request:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deno:
+    name: Deno check, lint, fmt, test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: 2.9.6
+
+      - name: Format check
+        working-directory: tools/deno
+        run: deno task fmt:check
+
+      - name: Lint
+        working-directory: tools/deno
+        run: deno task lint
+
+      - name: Type check
+        working-directory: tools/deno
+        run: deno task check
+
+      - name: Unit tests
+        working-directory: tools/deno
+        run: deno task test
+
+  native-kvm:
+    name: Native KVM host tests (ASan/UBSan)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run protocol tests
+        run: make -C firmware/megaracsp-bmc/native-kvm test
+
+  shell-syntax:
+    name: Shell script syntax check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate sh/bash syntax
+        run: |
+          set -euo pipefail
+          git ls-files '*.sh' | grep -v '^research/' | while IFS= read -r script; do
+            shebang="$(head -n 1 "$script")"
+            case "$shebang" in
+              *bash*) bash -n "$script" ;;
+              *)      sh -n "$script" ;;
+            esac
+          done

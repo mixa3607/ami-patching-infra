@@ -27,14 +27,17 @@ RUN apt-get update \
 
 WORKDIR /workspace
 
-COPY . /workspace/firmware/ami-bios/
-COPY --from=deno_ws / /workspace/tools/deno/
 COPY --from=ne_cli / /workspace/tools/uefitool-ne-cli/install/
 COPY --from=oe_cli / /workspace/tools/uefitool-oe-cli/install/
 COPY --from=ifrextractor / /workspace/vendor/ifrextractor/install/
 COPY --from=uefi_mod_tools / /workspace/vendor/uefi-mod-tools/install/
 COPY --from=mcodes / /workspace/vendor/cpumicrocodes/install/lga4189/
 COPY --from=orig /ami-bios.bin /AfuEfix64.efi /workspace/original/files/
+
+COPY --from=deno_ws / /workspace/tools/deno/
+RUN cd /workspace/tools/deno && deno cache ami-build/build.ts
+
+COPY . /workspace/firmware/ami-bios/
 
 ARG REPO_GIT_REF=build
 

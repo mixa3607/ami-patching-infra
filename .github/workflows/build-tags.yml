@@ -1,0 +1,23 @@
+name: Build Tagged Firmware
+
+on:
+  push:
+    tags:
+      - 'A1_*'
+      - 'N1_*'
+
+permissions:
+  contents: read
+
+jobs:
+  ami-bios:
+    if: startsWith(github.ref_name, 'A1_')
+    uses: ./.github/workflows/build-ami.yml
+    with:
+      ref_version: ${{ github.ref_name }}
+
+  megaracsp-bmc:
+    if: startsWith(github.ref_name, 'N1_')
+    uses: ./.github/workflows/build-megaracsp.yml
+    with:
+      ref_version: ${{ github.ref_name }}

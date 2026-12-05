@@ -32,7 +32,16 @@ build_dir="$script_dir/build/$patch_version"
 rm -rf "$build_dir"
 mkdir -p "$build_dir"
 
+cache_args=()
+if [[ -n "${DOCKER_BUILDX_CACHE_FROM:-}" ]]; then
+  cache_args+=(--cache-from "$DOCKER_BUILDX_CACHE_FROM")
+fi
+if [[ -n "${DOCKER_BUILDX_CACHE_TO:-}" ]]; then
+  cache_args+=(--cache-to "$DOCKER_BUILDX_CACHE_TO")
+fi
+
 docker buildx build --progress=plain --platform linux/amd64 \
+  "${cache_args[@]}" \
   --build-context deno_ws="$repo_root/tools/deno" \
   --build-context ne_cli="$repo_root/tools/uefitool-ne-cli/install" \
   --build-context oe_cli="$repo_root/tools/uefitool-oe-cli/install" \
