@@ -136,15 +136,28 @@ Always inspect state **before** power-cycling: check `lab:power status`, `ipmito
 
 ### BMC flash (from host OS via `socflash_x64`)
 
-1. Ensure the host is up over SSH and the smart plug will not be touched during flashing.
-2. Copy the new 32 MiB `.bin` image into `host.flash.bmc_flash_dir` and verify its SHA-256 matches `manifest.json`.
-3. Confirm a known-good backup `.bin` exists in `host.flash.bmc_flash_dir` (or dump the current SPI flash first).
-4. Flash with `socflash_x64` under `sudo` from `host.flash.bmc_flash_dir`, wait for exit status `0`.
-5. Wait `180 s` for BMC reboot, then verify:
-   - `ipmitool ... mc info` and `lan print <lan_channel>` (expected MAC and DHCP IP);
-   - BMC SSH login and `/var/payload` CramFS mount (`mount | grep payload`);
-   - `:8080/kvm/status` (`video: active`, `input: enabled`) and `:8080/post-codes`;
-   - `:80/index.html` returns HTTP `200`.
+Reference notes and measured run: [`research/bmc-flashing-lxflash/README.md`](../../../research/bmc-flashing-lxflash/README.md).
+
+1. **Set the real BMC MAC before building**: write `<bmc.mac>` into gitignored `firmware/megaracsp-bmc/eth-mac.txt` and verify `"mac"` in `manifest.json` (default `aa:bb:cc:dd:ee:ff` will break DHCP/FQDN).
+2. Copy the new 32 MiB (`33554432` bytes) `.bin` image into `host.flash.bmc_flash_dir` and verify both exact size and SHA-256 on the host.
+3. **Always feed `'y'` and disable stdout buffering**: `socflash_x64` prompts `Press y to continue if you are agree ....` and hangs forever in `read(0)` over non-interactive SSH without printing the buffered prompt. Combine backup and flash into **one** command (even a read-only `of=` backup halts the BMC ARM core and triggers a WDT reset):
+   ```bash
+   ssh <host.ssh.user>@<host.fqdn> '
+     cd <host.flash.bmc_flash_dir>
+     printf "y\n" | sudo -n stdbuf -o0 ./socflash_x64 \
+       of=backup-<tag>.bin \
+       if=<new-image.bin> \
+       option=i
+   '
+   ```
+   - Expect `~130–160 s` for full 32 MiB backup + sector-diff flash + verify (`Update Flash Chip O.K.`, `rc=0`).
+   - Never cut AC power during `socflash_x64`. The host OS stays online throughout.
+4. Wait up to `180 s` for post-flash BMC reboot (measured: ping/IPMI `~25 s`, SSH `~40 s`, `:8080` `~75 s`, `:80` `~85 s`), then verify:
+   - `ipmitool ... lan print <lan_channel>` (expected MAC and DHCP IP);
+   - BMC SSH: `uptime`, `mount | grep payload` (`/dev/loop0` on `/var/payload`), `cd /var/payload && ./verify-manifest.sh` (`rc=0`);
+   - `:8080` unauthenticated `GET /` (`401`), authenticated `GET /kvm/status` (`video: active`, `input: enabled`), `GET /frame.jpg` (`200`, valid JPEG);
+   - `:80/index.html` (`200`).
+   - Note: `/post-codes` returns `503 POST codes unavailable` after a BMC-only reboot while the host stays up (`bioscode 0` is empty until the next host POST) — this is expected.
 
 ### BIOS flash (manual)
 
