@@ -18,8 +18,9 @@
     "lab:power": "deno run --allow-read --allow-net lab/power.ts",
     "lab:timings": "deno run --allow-read --allow-run lab/timings.ts",
     "lab:bios": "deno run --allow-read --allow-write --allow-run --allow-net lab/bios.ts",
-    "check": "deno check lib/mod.ts lib/pipeline_test.ts ami-build/build.ts ami-build/tools/genfw-fixup_test.ts megaracsp-build/build.ts megaracsp-build/megaracsp_test.ts lab/config.ts lab/power.ts lab/timings.ts lab/timings_test.ts lab/ifr.ts lab/bios.ts lab/bios_test.ts",
-    "test": "deno test --allow-read lib/pipeline_test.ts ami-build/tools/genfw-fixup_test.ts megaracsp-build/megaracsp_test.ts lab/timings_test.ts lab/bios_test.ts",
+    "lab:bios-flash": "deno run --allow-read --allow-write --allow-run --allow-net lab/bios-flash.ts",
+    "check": "deno check lib/mod.ts lib/pipeline_test.ts ami-build/build.ts ami-build/tools/genfw-fixup_test.ts megaracsp-build/build.ts megaracsp-build/megaracsp_test.ts lab/config.ts lab/power.ts lab/timings.ts lab/timings_test.ts lab/ifr.ts lab/bios.ts lab/bios_test.ts lab/fat32.ts lab/fat32_test.ts lab/bios-flash.ts",
+    "test": "deno test --allow-read lib/pipeline_test.ts ami-build/tools/genfw-fixup_test.ts megaracsp-build/megaracsp_test.ts lab/timings_test.ts lab/bios_test.ts lab/fat32_test.ts",
     "lint": "deno lint",
     "fmt:check": "deno fmt --check"
   },

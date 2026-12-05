@@ -197,9 +197,39 @@ static CONST EFI_GUID gAmiPeiIpmiTransportPpiGuid = EFI_GUID_INIT(
     0x8122CEBD, 0xF4FD, 0x4EA8, 0x97, 0x6C, 0xF0, 0x03, 0xAD, 0xDC, 0x4C, 0xB4
 );
 
+static inline VOID OutB(UINT16 Port, UINT8 Value) {
+    __asm__ volatile ("outb %0, %1" : : "a"(Value), "Nd"(Port) : "memory");
+}
+
+static inline UINT8 InB(UINT16 Port) {
+    UINT8 Value;
+    __asm__ volatile ("inb %1, %0" : "=a"(Value) : "Nd"(Port) : "memory");
+    return Value;
+}
+
+/* Preserve original OememPei Super I/O (0x2E/0x2F LDN 7) board GPIO init. */
+static VOID RunOriginalOememSioInit(VOID) {
+    OutB(0x2E, 0x87);
+    OutB(0x2E, 0x87);
+    OutB(0x2E, 0x1A);
+    OutB(0x2F, (UINT8)(InB(0x2F) & 0xCF));
+    OutB(0x2E, 0x07);
+    OutB(0x2F, 0x07);
+    OutB(0x2E, 0xEC);
+    OutB(0x2F, (UINT8)((InB(0x2F) & 0xCB) | 0x04));
+    OutB(0x2E, 0xED);
+    OutB(0x2F, (UINT8)(InB(0x2F) | 0x30));
+    OutB(0x2E, 0xF0);
+    (void)InB(0x2F);
+    OutB(0x2F, 0x0F);
+    OutB(0x2E, 0xF1);
+    OutB(0x2F, (UINT8)(InB(0x2F) & 0x0F));
+    OutB(0x2E, 0xAA);
+}
+
 #if defined(DEBUG_POST)
 static inline VOID PostCode(UINT8 Code) {
-    __asm__ volatile ("outb %0, %1" : : "a"(Code), "Nd"((UINT16)0x80) : "memory");
+    OutB(0x80, Code);
 }
 #else
 #define PostCode(Code) ((VOID)0)
@@ -375,6 +405,7 @@ EFI_STATUS EFIAPI RollbackPeiEntry(
 
     (void)FileHandle;
     PostCode(0xE0);
+    RunOriginalOememSioInit();
 
     Status = (*PeiServices)->LocatePpi(
         PeiServices, &gReadOnlyVar2PpiGuid, 0, &OldDescriptor, (VOID **)&RealVarPpi

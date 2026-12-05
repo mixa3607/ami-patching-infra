@@ -55,7 +55,22 @@ export class RollbackStage implements Stage<BuildContext> {
     await requireFile(peiEfi, 'built rollback PEI EFI');
 
     const peiRaw = await Deno.readFile(peiEfi);
-    const peiFlat = genfwFixupIa32(peiRaw);
+    let peiFlat = genfwFixupIa32(peiRaw);
+    // Keep OememPei's exact original FFS size so the adjacent FIT table (B52282EE at 0x01DD9B68,
+    // referenced by hardware pointer 0xFFFFFFC0 -> 0xFFDD9B80) NEVER shifts by even 1 byte!
+    // Original OememPei: depex body = 72B (4+72=76B), PE32 body = 2208B -> total section bytes = 2284B.
+    // Our depex body = 18B (4+18=22B -> padded to 24B), so PE32 body = 2260B keeps the exact FFS size.
+    const TARGET_PEI_PE32_BYTES = 2260;
+    if (peiFlat.length > TARGET_PEI_PE32_BYTES) {
+      throw new Error(
+        `BiosStateRollbackPei.flat.efi (${peiFlat.length}B) exceeds ${TARGET_PEI_PE32_BYTES}B budget; would shift FIT table!`,
+      );
+    }
+    if (peiFlat.length < TARGET_PEI_PE32_BYTES) {
+      const padded = new Uint8Array(TARGET_PEI_PE32_BYTES);
+      padded.set(peiFlat, 0);
+      peiFlat = padded;
+    }
     await Deno.writeFile(peiFlatEfi, peiFlat);
     await Deno.writeFile(depexBin, PEI_DEPEX_READ_ONLY_VAR2);
 

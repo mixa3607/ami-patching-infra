@@ -10,7 +10,7 @@ DXE_CFLAGS = -target x86_64-unknown-windows -ffreestanding -fno-builtin -fno-sta
 DXE_LDFLAGS = -subsystem:efi_runtime_driver -entry:RollbackDxeEntry -nodefaultlib -safeseh:no /timestamp:0
 
 PEI_CFLAGS = -target i686-pc-windows-msvc -ffreestanding -fno-builtin -fno-stack-protector -fshort-wchar -Wall -Wextra -Werror -Os -DIA32 -DDEBUG_POST
-PEI_LDFLAGS = -subsystem:efi_boot_service_driver -entry:RollbackPeiEntry -nodefaultlib -safeseh:no /timestamp:0
+PEI_LDFLAGS = -subsystem:efi_boot_service_driver -entry:RollbackPeiEntry -nodefaultlib -safeseh:no /timestamp:0 /driver /align:32 /filealign:32
 
 all: $(DXE_TARGET) $(PEI_TARGET)
 

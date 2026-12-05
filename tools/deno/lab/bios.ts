@@ -279,6 +279,7 @@ function usage(): string {
     '  result                          Show decoded BiosStateLabResult from last queued request',
     '  get <selector|query>            Read live decoded value(s) for VarStore:0xOffset or prompt query',
     '  set <VarStore:0xOff>=<val> ...  Queue BIOS setting change(s) via BiosStateLabRequest',
+    '  reset                           Trigger pre-memory IPMI clear-cmos BIOS reset (restores patched defaults)',
     '',
     'Common options:',
     '  --config <path>       Path to local lab-hosts YAML file',
@@ -708,6 +709,41 @@ async function main(): Promise<void> {
 
     if (verified.some((v) => !v.matched) || (postResult && postResult.overallStatus !== 0n)) {
       Deno.exit(1);
+    }
+    return;
+  }
+
+  if (command === 'reset') {
+    const prevBootId = args.wait ? await getHostBootId(cfg, local) : null;
+    await runIpmi(cfg, ['chassis', 'bootparam', 'set', 'bootflag', 'none', 'options=clear-cmos']);
+    if (!args.json) {
+      console.error('[bmc] Set IPMI chassis bootflag clear-cmos.');
+    }
+    if (args.reboot || args['ipmi-reset'] || args.wait) {
+      if (args['ipmi-reset'] || !prevBootId) {
+        await runIpmi(cfg, ['chassis', 'power', 'cycle']).catch(() => runIpmi(cfg, ['chassis', 'power', 'reset']));
+      } else {
+        await runHostShell(cfg, 'sudo nohup sh -c "sleep 1; reboot" >/dev/null 2>&1 &', { local });
+      }
+    }
+    if (!args.wait) {
+      if (args.json) {
+        console.log(
+          JSON.stringify({ clearCmosSet: true, rebooted: Boolean(args.reboot || args['ipmi-reset']) }, null, 2),
+        );
+      } else {console.log(
+          'IPMI clear-cmos flag armed (BiosStateRollbackPei will restore BslFactoryDefaults on next boot).',
+        );}
+      return;
+    }
+    const timeoutSec = args.timeout ? Number(args.timeout) : 420;
+    const newBootId = await waitForHostReboot(cfg, prevBootId, timeoutSec, Boolean(args.json));
+    const timings = args.timings ? await collectLiveTimings(cfg, { local }) : null;
+    if (args.json) {
+      console.log(JSON.stringify({ clearCmosSet: true, bootId: newBootId, timings }, null, 2));
+    } else {
+      console.log(`BIOS reset complete (boot_id=${newBootId}).`);
+      if (timings) console.log('\n' + formatTimingsReport(timings));
     }
     return;
   }

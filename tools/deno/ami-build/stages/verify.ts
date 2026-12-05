@@ -29,9 +29,31 @@ export class VerifyStage implements Stage<BuildContext> {
       throw new Error(`Built ROM size mismatch: expected ${inputSize}, got ${builtRom.length}`);
     }
 
-    // 1. Reconstructed UEFI tree parses cleanly via uefitool-ne-cli.
+    // 1. Reconstructed UEFI tree parses cleanly via uefitool-ne-cli and hardware x86 FIT pointer
+    //    at 0xFFFFFFC0 (SPI 0x01FFFFC0) points directly to "_FIT_   " at the exact FIT file body.
     const reader = new UefiToolNe(context);
-    await reader.inspect(romPath, join(workDir, 'inspect.json'));
+    const resolvedFit = await reader.resolvePaths(romPath, join(workDir, 'inspect.json'), [
+      { name: 'fit', path: context.profile.microcodes.fitPath },
+    ]);
+    const fitPtr = new DataView(builtRom.buffer, builtRom.byteOffset + 0x01ffffc0, 4).getUint32(0, true);
+    const fitSpiOff = (fitPtr - 0xfe000000) >>> 0;
+    const fitSig = fitSpiOff + 8 <= builtRom.length
+      ? new TextDecoder().decode(builtRom.subarray(fitSpiOff, fitSpiOff + 8))
+      : '';
+    if (fitSig !== '_FIT_   ') {
+      throw new Error(
+        `Hardware FIT pointer at 0x01FFFFC0 (0x${fitPtr.toString(16)} -> SPI 0x${
+          fitSpiOff.toString(16)
+        }) does not point to "_FIT_   " (found ${JSON.stringify(fitSig)})`,
+      );
+    }
+    const fitEntity = resolvedFit.get('fit')!;
+    const fitBodyOff = fitEntity.offset + fitEntity.headerSize;
+    if (fitBodyOff !== fitSpiOff) {
+      throw new Error(
+        `FIT table moved to SPI 0x${fitBodyOff.toString(16)} but 0x01FFFFC0 points to 0x${fitSpiOff.toString(16)}`,
+      );
+    }
 
     // 2. Every configured NVRAM range is fully erased (0xFF).
     for (const entryId of context.profile.nvramErase.entryIds) {

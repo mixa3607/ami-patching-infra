@@ -54,7 +54,7 @@ ipmitool -I lanplus -H <bmc.fqdn> -U <bmc.ipmi.user> -P <bmc.ipmi.pass> lan prin
 ipmitool -I lanplus -H <bmc.fqdn> -U <bmc.ipmi.user> -P <bmc.ipmi.pass> mc reset cold
 ```
 
-### Native KVM HTTP API (MegaRAC SP custom payload on `:8080`)
+### Native KVM & Virtual Media HTTP API (MegaRAC SP custom payload on `:8080`)
 
 All endpoints require Basic Auth (`-u <bmc.novnc.user>:<bmc.novnc.pass>`):
 
@@ -62,10 +62,25 @@ All endpoints require Basic Auth (`-u <bmc.novnc.user>:<bmc.novnc.pass>`):
 curl -sS -u <user>:<pass> http://<bmc.fqdn>:8080/kvm/status     # {"video":"active","input":"enabled"}
 curl -sS -u <user>:<pass> http://<bmc.fqdn>:8080/post-codes     # current + previous BIOS POST codes
 curl -sS -u <user>:<pass> http://<bmc.fqdn>:8080/host/status    # host power state
+curl -sS -u <user>:<pass> http://<bmc.fqdn>:8080/vmedia/status  # Virtual Media CD/HD state
 curl -sS -u <user>:<pass> http://<bmc.fqdn>:8080/frame.jpg -o /tmp/frame.jpg  # live VGA screenshot
 ```
 
 Inspect saved `/frame.jpg` directly with `read_file` to read BIOS Setup, UEFI Shell, GRUB, or kernel panics.
+
+### Lab BIOS & Memory CLI (`tools/deno/`)
+
+Run from `tools/deno/`:
+
+```bash
+deno task lab:timings [--json] [--raw] [--all]          # live Ice Lake-SP IMC DDR clock + timings via PCI + /dev/mem
+deno task lab:bios search <query> [--store <name>]      # search IFR parameter registry
+deno task lab:bios state [--json]                       # list BiosStateLabState varstores + last result
+deno task lab:bios get <VarStore:0xOff|query> [--json]  # read live BIOS setting values + options
+deno task lab:bios set <VarStore:0xOff>=<val> [--reboot --wait --timings]  # edit BIOS varstore (AUTO_RESET in 1 reboot)
+deno task lab:bios reset [--wait --timings]             # pre-memory IPMI clear-cmos BIOS reset (restores patched defaults)
+deno task lab:bios-flash <rom> [--expect-version <str>] # zero-touch UEFI Shell BIOS flash via Virtual Media HD
+```
 
 ### SSH access
 
@@ -159,7 +174,11 @@ Reference notes and measured run: [`research/bmc-flashing-lxflash/README.md`](..
    - `:80/index.html` (`200`).
    - Note: `/post-codes` returns `503 POST codes unavailable` after a BMC-only reboot while the host stays up (`bioscode 0` is empty until the next host POST) — this is expected.
 
-### BIOS flash (manual)
+### BIOS flash (zero-touch via Virtual Media + `AfuEfix64.efi`)
 
-- BIOS flashing is currently manual via `AfuEfix64.efi` in UEFI Shell (never attempt to flash BIOS through BMC — SPI lines are not routed on IMB760).
-- After flashing BIOS or erasing NVRAM, allow `3–6 min` for cold MRC memory training before assuming a hang.
+- Never attempt to flash BIOS through BMC SPI directly — SPI lines are not routed to BMC on IMB760.
+- Use `deno task lab:bios-flash <rom>` from `tools/deno/`:
+  1. Verifies the 32 MiB ROM has a valid Intel Flash Descriptor (`0x0FF0A55A` at `0x10`) and that the hardware x86 FIT pointer at `0x01FFFFC0` (`0xFFFFFFC0`) points directly to `"_FIT_   "` (refuses to flash otherwise; stale FIT pointers prevent microcode loading and halt ES `606A5` CPUs at POST `0xEE`).
+  2. Builds an in-memory MBR+FAT32 disk image (`AFUEFI64.EFI`, `BIOS.ROM`, `STARTUP.NSH`), serves it over HTTP/1.1 Range, mounts it as `drive=hd` via BMC `/vmedia/mount`, sets `efibootmgr --bootnext` to `Built-in EFI Shell`, and reboots the host.
+  3. Monitors `/post-codes` + HTTP transfer progress, unmounts `drive=hd`, and verifies the new DMI `bios_version`, `BiosStateLabState`, `BslFactoryDefaults`, and `BslRollbackGolden`.
+- After flashing BIOS or erasing NVRAM, allow `4–8 min` for full AFUEFI flash + cold MRC memory training before assuming a hang.
