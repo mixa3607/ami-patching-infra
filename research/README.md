@@ -8,6 +8,7 @@ here.
 - [`bios-flash-from-bmc/`](bios-flash-from-bmc/README.md) — hardware and firmware reconnaissance proving AST2500 has no SPI path to the host BIOS flash on IMB760.
 - [`bios-state-lab/`](bios-state-lab/README.md) — Linux CLI for building IFR registries, snapshotting EFI variables, evaluating static IFR conditions, and talking to `BiosStateLabBridgeDxe`.
 - [`bmc-flashing-lxflash/`](bmc-flashing-lxflash/README.md) — verified host-side `socflash_x64` BMC flashing procedure, timings, and non-interactive SSH pitfalls.
+- [`ddr4-overclocking-tuning/`](ddr4-overclocking-tuning/README.md) — empirical DDR4 overclocking & timing tuning on IMB760 (2×16 GiB Samsung 2133P D-die → DDR4-3000 `18-19-19-48 1N`, `tREFI=24000`, `tRFC=320`, +45% BW / -12 ns latency, 0 ECC/APEI errors) plus IDA Pro diagnosis of the `NvramPei` `0x4f` rollback fix.
 - [`megaracsp-client/`](megaracsp-client/README.md) — legacy Python client for MegaRAC SP stock WebUI `config.bak` download/upload.
 - [`megaracsp-vmedia-architecture/`](megaracsp-vmedia-architecture/README.md) — IDA Pro reverse-engineering of MegaRAC SP Virtual Media (`rmedia`, `libvmedia`, `libmediaredir`, `{cd,hd}serverapp`, `libifc`, kernel CIFS/NFS) and stock UI instability root causes.
 - [`memory-oc-recovery/`](memory-oc-recovery/README.md) — PEI/DXE auto-rollback prototype for failed memory overclock boots and notes on AMI NVAR store / `StdDefaults` precedence.
