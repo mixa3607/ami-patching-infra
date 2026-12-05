@@ -138,17 +138,8 @@ bridge:
     - { 'kind': 'section', 'subtype': 'pe32 image' }
 rollback:
   component: components/bios-state-rollback
-  dxeEfi: BiosStateRollbackDxe.efi
   peiEfi: BiosStateRollbackPei.efi
   peiFlatEfi: BiosStateRollbackPei.flat.efi
-  dxeFirmwarePath:
-    - { 'kind': 'region', 'subtype': 'bios' }
-    - { 'kind': 'volume', 'fsGuid': '4F1C52D3-D824-4D2A-A2F0-EC40C23C5916' }
-    - { 'kind': 'file', 'guid': '9E21FD93-9C72-4C15-8C4B-E77F1DB2D792' }
-    - { 'kind': 'section', 'subtype': 'guid defined', 'index': 0 }
-    - { 'kind': 'volume', 'fsGuid': '5C60F367-A505-419A-859E-2A4FF6CA6FE5' }
-    - { 'kind': 'file', 'guid': 'EF0E795C-749A-4B41-B994-7DDC6B594388', 'subtype': 'dxe driver' }
-    - { 'kind': 'section', 'subtype': 'pe32 image' }
   peiFirmwarePath:
     - { 'kind': 'region', 'subtype': 'bios' }
     - { 'kind': 'volume', 'fsGuid': '61C0F511-A691-4F54-974F-B9A42172CE53' }

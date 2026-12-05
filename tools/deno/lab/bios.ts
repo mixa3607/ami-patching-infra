@@ -715,9 +715,13 @@ async function main(): Promise<void> {
 
   if (command === 'reset') {
     const prevBootId = args.wait ? await getHostBootId(cfg, local) : null;
-    await runIpmi(cfg, ['chassis', 'bootparam', 'set', 'bootflag', 'none', 'options=clear-cmos']);
+    // IPMI 2.0 Set System Boot Options, Param 5 (Boot Flags):
+    // Data1=0x80 (Boot Flags Valid), Data2=0x80 (CMOS Clear), Data3..5=0x00.
+    // Note: `ipmitool chassis bootparam set ... options=clear-cmos` is rejected by ipmitool;
+    // sending the raw IPMI command sets the exact standard CMOS Clear bit directly.
+    await runIpmi(cfg, ['raw', '0x00', '0x08', '0x05', '0x80', '0x80', '0x00', '0x00', '0x00']);
     if (!args.json) {
-      console.error('[bmc] Set IPMI chassis bootflag clear-cmos.');
+      console.error('[bmc] Set IPMI chassis bootflag CMOS Clear (Param 5 = 0x80 0x80 0x00 0x00 0x00).');
     }
     if (args.reboot || args['ipmi-reset'] || args.wait) {
       if (args['ipmi-reset'] || !prevBootId) {

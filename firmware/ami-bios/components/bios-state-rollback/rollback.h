@@ -71,15 +71,15 @@ typedef struct {
 /* Rollback policy & RTC CMOS state                                   */
 /* ------------------------------------------------------------------ */
 
-/* RTC CMOS lower bank (0x70/0x71). Bytes 0x38..0x3B are verified
-   unused (all-zero) on IMB760 and outside the 0x10..0x2D checksum
-   range and AMI's 0x33..0x37 region. */
-#define RTC_INDEX_PORT  0x70
-#define RTC_DATA_PORT   0x71
-#define RTC_REG_MAGIC   0x38
-#define RTC_REG_COUNTER 0x39
-#define RTC_REG_DONE    0x3A
-#define RTC_REG_PENDING 0x3B
+/* RTC CMOS upper bank (0x72/0x73). Bytes 0x78..0x7B are verified
+   writable and untouched across reboots by AMI BIOS on IMB760 (unlike
+   lower/upper 0x38..0x3F which Intel C620 locks via RTC_CONF.LL/UL). */
+#define RTC_INDEX_PORT  0x72
+#define RTC_DATA_PORT   0x73
+#define RTC_REG_MAGIC   0x78
+#define RTC_REG_COUNTER 0x79
+#define RTC_REG_DONE    0x7A
+#define RTC_REG_PENDING 0x7B
 #define RTC_MAGIC_VALUE 0xA5
 
 #define RTC_PENDING_NONE    0

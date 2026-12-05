@@ -40,18 +40,16 @@ export class RollbackStage implements Stage<BuildContext> {
     const componentBuildDir = join(workDir, 'component');
     const cfg = context.profile.rollback;
     const component = resolve(context.amiDir, cfg.component);
-    const dxeEfi = join(componentBuildDir, cfg.dxeEfi);
     const peiEfi = join(componentBuildDir, cfg.peiEfi);
     const peiFlatEfi = join(componentBuildDir, cfg.peiFlatEfi);
     const depexBin = join(workDir, 'pei.depex');
 
-    console.log(`Patching rollback PEI/DXE in ${context.currentRom} -> ${output}`);
+    console.log(`Patching rollback PEI in ${context.currentRom} -> ${output}`);
     await Deno.copyFile(context.currentRom, output);
     await Deno.mkdir(workDir, { recursive: true });
 
     await requireFile(join(component, 'Makefile'), 'rollback Makefile');
     await run('make', ['-C', component, `BUILD_DIR=${componentBuildDir}`, 'clean', 'all']);
-    await requireFile(dxeEfi, 'built rollback DXE EFI');
     await requireFile(peiEfi, 'built rollback PEI EFI');
 
     const peiRaw = await Deno.readFile(peiEfi);
@@ -76,7 +74,6 @@ export class RollbackStage implements Stage<BuildContext> {
 
     const editor = new UefiToolOe(context);
     await editor.replaceBodies(output, [
-      { name: 'rollback-dxe', path: cfg.dxeFirmwarePath, input: dxeEfi },
       { name: 'rollback-pei-pe32', path: cfg.peiFirmwarePath, input: peiFlatEfi },
       { name: 'rollback-pei-depex', path: cfg.peiDepexPath, input: depexBin },
     ]);

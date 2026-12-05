@@ -39,6 +39,15 @@ Deno.test('parsePcuPciConfig decodes 133.33 MHz and 100 MHz refclk DDR speeds', 
   assertEquals(clk2133.ddrClockMHz, 1066.67);
   assertEquals(clk2133.tckNs, 0.9375);
 
+  // DDR4-2000: +0x98 = 0x114 (ratio=20, refclk=1 = 100 MHz), +0xdc still 0x10 (live captured IMB760!)
+  const cfg2000 = makePciConfig({ 0x98: 0x114, 0xdc: 0x10 });
+  const clk2000 = parsePcuPciConfig(0, '0000:7f:1e.1', cfg2000);
+  assertEquals(clk2000.ratio, 20);
+  assertEquals(clk2000.refclkMHz, 100);
+  assertEquals(clk2000.ddrMts, 2000);
+  assertEquals(clk2000.ddrClockMHz, 1000);
+  assertEquals(clk2000.tckNs, 1);
+
   // DDR4-3200: ratio=32, refclk=1 (100 MHz)
   const cfg3200 = makePciConfig({ 0x98: 0x120, 0xdc: 0x120 });
   const clk3200 = parsePcuPciConfig(0, '0000:7f:1e.1', cfg3200);

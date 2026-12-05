@@ -68,16 +68,14 @@ export class VerifyStage implements Stage<BuildContext> {
       }
     }
 
-    // 3. FIT references the exact configured number of microcodes; bridge and rollback PEI/DXE are injected cleanly.
+    // 3. FIT references the exact configured number of microcodes; bridge and rollback PEI are injected cleanly.
     const extractedFit = join(workDir, 'fit.bin');
     const extractedBridge = join(workDir, 'bridge.efi');
-    const extractedRollbackDxe = join(workDir, 'rollback-dxe.efi');
     const extractedRollbackPei = join(workDir, 'rollback-pei.efi');
     const extractedRollbackDepex = join(workDir, 'rollback-pei.depex');
     await reader.extract(romPath, workDir, [
       { path: context.profile.microcodes.fitPath, output: extractedFit, mode: 'body' },
       { path: context.profile.bridge.firmwarePath, output: extractedBridge, mode: 'body' },
-      { path: context.profile.rollback.dxeFirmwarePath, output: extractedRollbackDxe, mode: 'body' },
       { path: context.profile.rollback.peiFirmwarePath, output: extractedRollbackPei, mode: 'body' },
       { path: context.profile.rollback.peiDepexPath, output: extractedRollbackDepex, mode: 'body' },
     ]);
@@ -93,14 +91,11 @@ export class VerifyStage implements Stage<BuildContext> {
     }
 
     const builtBridge = join(context.buildDir, 'work/bridge/component', context.profile.bridge.efi);
-    const builtRollbackDxe = join(context.buildDir, 'work/rollback/component', context.profile.rollback.dxeEfi);
     const builtRollbackPei = join(context.buildDir, 'work/rollback/component', context.profile.rollback.peiFlatEfi);
     const builtRollbackDepex = join(context.buildDir, 'work/rollback/pei.depex');
     const [
       expectedBridgeBytes,
       actualBridgeBytes,
-      expectedRollbackDxeBytes,
-      actualRollbackDxeBytes,
       expectedRollbackPeiBytes,
       actualRollbackPeiBytes,
       expectedDepexBytes,
@@ -108,8 +103,6 @@ export class VerifyStage implements Stage<BuildContext> {
     ] = await Promise.all([
       Deno.readFile(builtBridge),
       Deno.readFile(extractedBridge),
-      Deno.readFile(builtRollbackDxe),
-      Deno.readFile(extractedRollbackDxe),
       Deno.readFile(builtRollbackPei),
       Deno.readFile(extractedRollbackPei),
       Deno.readFile(builtRollbackDepex),
@@ -117,9 +110,6 @@ export class VerifyStage implements Stage<BuildContext> {
     ]);
     if (!bytesEqual(expectedBridgeBytes, actualBridgeBytes)) {
       throw new Error('Injected BiosStateLabBridge PE32 body does not match compiled EFI');
-    }
-    if (!bytesEqual(expectedRollbackDxeBytes, actualRollbackDxeBytes)) {
-      throw new Error('Injected BiosStateRollbackDxe PE32 body does not match compiled EFI');
     }
     // PEI PE32 is rebased in place by UEFITool OE to its XIP flash address, so verify size & MZ header.
     if (
@@ -134,7 +124,7 @@ export class VerifyStage implements Stage<BuildContext> {
     }
 
     console.log(
-      'Verified ROM invariants (size, UEFI tree, erased NVRAM, FIT microcodes, DXE bridge, PEI/DXE rollback).',
+      'Verified ROM invariants (size, UEFI tree, FIT pointer/microcodes, erased NVRAM, DXE bridge+rollback, PEI rollback).',
     );
     return romPath;
   }

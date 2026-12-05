@@ -435,6 +435,24 @@ EFI_STATUS EFIAPI RollbackPeiEntry(
         return EFI_SUCCESS;
     }
 
+    /* 1b. If a rollback/reset is already pending (e.g., MRC triggered an internal cold reset
+       before DXE could commit), keep shadowing the same snapshot until DXE commits and clears it. */
+    {
+        UINT8 Pending = RtcRead(RTC_REG_PENDING);
+        if (Pending == RTC_PENDING_FACTORY) {
+            if (InstallShadowFromVariable(PeiServices, OldDescriptor, RealVarPpi, gFactoryName)) {
+                PostCode(0xE1);
+            }
+            return EFI_SUCCESS;
+        }
+        if (Pending == RTC_PENDING_GOLDEN) {
+            if (InstallShadowFromVariable(PeiServices, OldDescriptor, RealVarPpi, gGoldenName)) {
+                PostCode(0xE2);
+            }
+            return EFI_SUCCESS;
+        }
+    }
+
     /* 2. Consecutive pre-DXE hang counter -> auto-rollback to last known-good snapshot. */
     Done = RtcRead(RTC_REG_DONE);
     Counter = RtcRead(RTC_REG_COUNTER);

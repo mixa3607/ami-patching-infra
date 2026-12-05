@@ -28,5 +28,5 @@ Outputs are written to `firmware/ami-bios/build/<version>/`:
 
 - [`patches/`](patches/) — NVAR defaults, SetupData, and SCT IFR patch documents.
 - [`logos/`](logos/) — annotated boot logo BMPs.
-- [`components/bios-state-lab-bridge/`](components/bios-state-lab-bridge/README.md) — runtime DXE bridge replacing `AmiRedFishApi` (supports `AUTO_RESET`).
-- [`components/bios-state-rollback/`](components/bios-state-rollback/) — pre-memory PEI watchdog + IPMI `clear-cmos` reset (`OememPei`) and DXE golden/factory snapshot manager (`UsbOcUpdateDxeNeonCityEPRP`).
+- [`components/bios-state-lab-bridge/`](components/bios-state-lab-bridge/README.md) — runtime DXE bridge replacing `AmiRedFishApi` (supports `AUTO_RESET` and golden/factory rollback snapshot management).
+- [`components/bios-state-rollback/`](components/bios-state-rollback/) — pre-memory PEI watchdog + IPMI `clear-cmos` reset (`OememPei`, upper CMOS `0x72/0x73` `0x78..0x7B`).

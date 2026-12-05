@@ -111,10 +111,8 @@ const profileSchema = z.strictObject({
   }),
   rollback: z.strictObject({
     component: relativePath,
-    dxeEfi: fileName,
     peiEfi: fileName,
     peiFlatEfi: fileName,
-    dxeFirmwarePath: uefiPathSchema,
     peiFirmwarePath: uefiPathSchema,
     peiDepexPath: uefiPathSchema,
   }),

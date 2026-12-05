@@ -158,7 +158,10 @@ export function parsePcuPciConfig(socket: number, pciAddr: string, configBytes: 
   }
   const mcBiosReqRaw = readU32LE(configBytes, 0x98);
   const mcBiosDataRaw = readU32LE(configBytes, 0xdc);
-  const effective = (mcBiosDataRaw & 0xff) !== 0 ? mcBiosDataRaw : mcBiosReqRaw;
+  // Verified on live IMB760 at DDR4-2133 (0x10) and DDR4-2000 (0x114):
+  // +0x98 (MC_BIOS_REQ) carries the active QCLK ratio and refclk bit (bit 8: 0=133.33 MHz, 1=100 MHz),
+  // whereas +0xdc stays at the boot-default ratio (0x10).
+  const effective = (mcBiosReqRaw & 0xff) !== 0 ? mcBiosReqRaw : mcBiosDataRaw;
   const ratio = effective & 0xff;
   const refclkType = (effective >> 8) & 1; // 0 = 133.33 MHz, 1 = 100.00 MHz
   const refclkMHz = refclkType === 1 ? 100.0 : 400.0 / 3.0;

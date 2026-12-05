@@ -29,7 +29,56 @@ static VARIABLE_TARGET gTargets[] = {
     { L"SocketMemoryConfig", EFI_GUID_INIT(0x98cf19ed, 0x4109, 0x4681, 0xb7, 0x9d, 0x91, 0x96, 0x75, 0x7c, 0x78, 0x24) },
     { L"SocketPowerManagementConfig", EFI_GUID_INIT(0xa1047342, 0xbdba, 0x4dae, 0xa6, 0x7a, 0x40, 0x97, 0x9b, 0x65, 0xc7, 0xf8) },
     { L"SocketProcessorCoreConfig", EFI_GUID_INIT(0x07013588, 0xc789, 0x4e12, 0xa7, 0xc3, 0x88, 0xfa, 0xfa, 0xe7, 0x9f, 0x7c) },
+    { L"MemBootHealthConfig", EFI_GUID_INIT(0xacd56900, 0xdefc, 0x4127, 0xde, 0x12, 0x32, 0xa0, 0xd2, 0x69, 0x46, 0x2f) },
 };
+
+/* --- Rollback DXE state (shared with BiosStateRollbackPei via upper CMOS 0x72/0x73) --- */
+#define ROLLBACK_RTC_INDEX   0x72
+#define ROLLBACK_RTC_DATA    0x73
+#define ROLLBACK_REG_MAGIC   0x78
+#define ROLLBACK_REG_COUNTER 0x79
+#define ROLLBACK_REG_DONE    0x7A
+#define ROLLBACK_REG_PENDING 0x7B
+#define ROLLBACK_RTC_MAGIC   0xA5
+#define ROLLBACK_PEND_NONE   0
+#define ROLLBACK_PEND_GOLDEN 1
+#define ROLLBACK_PEND_FACT   2
+#define ROLLBACK_HDR_MAGIC   0x4C425242U /* 'BRLB' */
+#define ROLLBACK_MAX_NAME    64U
+
+#pragma pack(push, 1)
+typedef struct {
+    UINT32 Magic;
+    UINT32 Version;
+    UINT32 EntryCount;
+    UINT32 TotalSize;
+} BSL_ROLLBACK_HEADER;
+
+typedef struct {
+    EFI_GUID Guid;
+    UINT32 Attributes;
+    UINT32 NameBytes;
+    UINT32 DataBytes;
+} BSL_ROLLBACK_ENTRY;
+#pragma pack(pop)
+
+static CHAR16 gGoldenName[] = L"BslRollbackGolden";
+static CHAR16 gFactoryName[] = L"BslFactoryDefaults";
+static EFI_GUID gRollbackGuid = EFI_GUID_INIT(
+    0x2ad85717, 0x6422, 0x46e7, 0x9d, 0x3f, 0xa4, 0xe2, 0xf8, 0xd2, 0x78, 0xd9
+);
+
+static inline UINT8 RollbackRtcRead(UINT8 Reg) {
+    UINT8 Value;
+    __asm__ volatile ("outb %0, %1" : : "a"(Reg), "Nd"((UINT16)ROLLBACK_RTC_INDEX) : "memory");
+    __asm__ volatile ("inb %1, %0" : "=a"(Value) : "Nd"((UINT16)ROLLBACK_RTC_DATA) : "memory");
+    return Value;
+}
+
+static inline VOID RollbackRtcWrite(UINT8 Reg, UINT8 Value) {
+    __asm__ volatile ("outb %0, %1" : : "a"(Reg), "Nd"((UINT16)ROLLBACK_RTC_INDEX) : "memory");
+    __asm__ volatile ("outb %0, %1" : : "a"(Value), "Nd"((UINT16)ROLLBACK_RTC_DATA) : "memory");
+}
 
 static UINT8 gState[BSL_STATE_CAPACITY];
 static UINT8 gRequest[BSL_REQUEST_CAPACITY];
@@ -195,6 +244,137 @@ publish:
         Result->TotalSize, gResult);
 }
 
+static UINTN RollbackReadSnapshot(EFI_RUNTIME_SERVICES *Runtime, CHAR16 *VarName) {
+    UINTN DataSize = 0;
+    UINT32 Attributes = 0;
+    EFI_STATUS Status;
+
+    Status = Runtime->GetVariable(VarName, &gRollbackGuid, &Attributes, &DataSize, 0);
+    if (Status != EFI_BUFFER_TOO_SMALL || DataSize > sizeof(gState)) return 0;
+    Status = Runtime->GetVariable(VarName, &gRollbackGuid, &Attributes, &DataSize, gState);
+    if (Status != EFI_SUCCESS || DataSize < sizeof(BSL_ROLLBACK_HEADER)) return 0;
+    {
+        BSL_ROLLBACK_HEADER *Hdr = (BSL_ROLLBACK_HEADER *)gState;
+        if (Hdr->Magic != ROLLBACK_HDR_MAGIC || Hdr->Version != 1 || Hdr->TotalSize > DataSize) return 0;
+        return Hdr->TotalSize;
+    }
+}
+
+static UINT8 RollbackVarExists(EFI_RUNTIME_SERVICES *Runtime, CHAR16 *VarName) {
+    UINTN DataSize = 0;
+    UINT32 Attributes = 0;
+    EFI_STATUS Status = Runtime->GetVariable(VarName, &gRollbackGuid, &Attributes, &DataSize, 0);
+    return (Status == EFI_BUFFER_TOO_SMALL || Status == EFI_SUCCESS) ? 1 : 0;
+}
+
+static VOID RollbackCommitSnapshot(EFI_RUNTIME_SERVICES *Runtime, CHAR16 *VarName) {
+    UINTN SnapshotSize = RollbackReadSnapshot(Runtime, VarName);
+    UINTN Offset = sizeof(BSL_ROLLBACK_HEADER);
+    CHAR16 NameBuf[ROLLBACK_MAX_NAME];
+
+    if (SnapshotSize == 0) return;
+    while (Offset < SnapshotSize) {
+        BSL_ROLLBACK_ENTRY *Entry;
+        UINT8 *NameBytesPtr;
+        UINT8 *Data;
+        UINTN NameChars;
+
+        if (Offset + sizeof(*Entry) > SnapshotSize) break;
+        Entry = (BSL_ROLLBACK_ENTRY *)(gState + Offset);
+        if ((Entry->NameBytes & 1) != 0 || Entry->NameBytes > SnapshotSize - Offset - sizeof(*Entry)) break;
+        NameBytesPtr = gState + Offset + sizeof(*Entry);
+        if (Entry->DataBytes > SnapshotSize - Offset - sizeof(*Entry) - Entry->NameBytes) break;
+        Data = NameBytesPtr + Entry->NameBytes;
+        NameChars = Entry->NameBytes / sizeof(CHAR16);
+        if (NameChars > 0 && NameChars < ROLLBACK_MAX_NAME) {
+            CopyBytes(NameBuf, NameBytesPtr, Entry->NameBytes);
+            NameBuf[NameChars] = 0;
+            Runtime->SetVariable(NameBuf, &Entry->Guid, Entry->Attributes, Entry->DataBytes, Data);
+        }
+        Offset += sizeof(*Entry) + Entry->NameBytes + Entry->DataBytes;
+    }
+}
+
+static VOID RollbackSaveSnapshot(EFI_RUNTIME_SERVICES *Runtime, CHAR16 *VarName) {
+    BSL_ROLLBACK_HEADER *Header = (BSL_ROLLBACK_HEADER *)gState;
+    UINTN Position = sizeof(*Header);
+    UINTN Index;
+
+    ZeroBytes(gState, sizeof(gState));
+    Header->Magic = ROLLBACK_HDR_MAGIC;
+    Header->Version = 1;
+
+    for (Index = 0; Index < sizeof(gTargets) / sizeof(gTargets[0]); Index++) {
+        BSL_ROLLBACK_ENTRY *Entry;
+        UINTN NameBytes = StringBytes(gTargets[Index].Name);
+        UINTN DataBytes = 0;
+        UINT32 Attributes = 0;
+        EFI_STATUS Status;
+
+        Status = Runtime->GetVariable(gTargets[Index].Name, &gTargets[Index].Guid, &Attributes, &DataBytes, 0);
+        if (Status != EFI_BUFFER_TOO_SMALL) continue;
+        if (Position + sizeof(*Entry) + NameBytes + DataBytes > sizeof(gState)) break;
+
+        Status = Runtime->GetVariable(
+            gTargets[Index].Name,
+            &gTargets[Index].Guid,
+            &Attributes,
+            &DataBytes,
+            gState + Position + sizeof(*Entry) + NameBytes
+        );
+        if (Status != EFI_SUCCESS) continue;
+
+        Entry = (BSL_ROLLBACK_ENTRY *)(gState + Position);
+        CopyBytes(&Entry->Guid, &gTargets[Index].Guid, sizeof(Entry->Guid));
+        Entry->Attributes = Attributes;
+        Entry->NameBytes = (UINT32)NameBytes;
+        Entry->DataBytes = (UINT32)DataBytes;
+        CopyBytes(gState + Position + sizeof(*Entry), gTargets[Index].Name, NameBytes);
+        Position += sizeof(*Entry) + NameBytes + DataBytes;
+        Header->EntryCount++;
+    }
+
+    Header->TotalSize = (UINT32)Position;
+    Runtime->SetVariable(
+        VarName,
+        &gRollbackGuid,
+        EFI_VARIABLE_NON_VOLATILE | EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS,
+        Position,
+        gState
+    );
+}
+
+static VOID HandleRollbackDxe(EFI_RUNTIME_SERVICES *Runtime) {
+    UINT8 Pending;
+
+    if (RollbackRtcRead(ROLLBACK_REG_MAGIC) != ROLLBACK_RTC_MAGIC) {
+        RollbackRtcWrite(ROLLBACK_REG_MAGIC, ROLLBACK_RTC_MAGIC);
+        RollbackRtcWrite(ROLLBACK_REG_COUNTER, 0);
+        RollbackRtcWrite(ROLLBACK_REG_DONE, 0);
+        RollbackRtcWrite(ROLLBACK_REG_PENDING, ROLLBACK_PEND_NONE);
+    }
+
+    Pending = RollbackRtcRead(ROLLBACK_REG_PENDING);
+    if (Pending == ROLLBACK_PEND_FACT) {
+        RollbackCommitSnapshot(Runtime, gFactoryName);
+        RollbackRtcWrite(ROLLBACK_REG_PENDING, ROLLBACK_PEND_NONE);
+    } else if (Pending == ROLLBACK_PEND_GOLDEN) {
+        RollbackCommitSnapshot(Runtime, gGoldenName);
+        RollbackRtcWrite(ROLLBACK_REG_PENDING, ROLLBACK_PEND_NONE);
+    } else if (Pending != ROLLBACK_PEND_NONE) {
+        RollbackRtcWrite(ROLLBACK_REG_PENDING, ROLLBACK_PEND_NONE);
+    }
+
+    /* Record immutable clean patched defaults on the first clean boot. */
+    if (!RollbackVarExists(Runtime, gFactoryName)) {
+        RollbackSaveSnapshot(Runtime, gFactoryName);
+    }
+
+    /* Snapshot current working config BEFORE ProcessRequest applies an untested edit. */
+    RollbackSaveSnapshot(Runtime, gGoldenName);
+    RollbackRtcWrite(ROLLBACK_REG_DONE, 1);
+}
+
 EFI_STATUS EFIAPI BridgeEntry(IN EFI_HANDLE ImageHandle, IN EFI_SYSTEM_TABLE *SystemTable) {
     EFI_RUNTIME_SERVICES *Runtime = SystemTable->RuntimeServices;
     BSL_STATE_HEADER *Header = (BSL_STATE_HEADER *)gState;
@@ -204,6 +384,7 @@ EFI_STATUS EFIAPI BridgeEntry(IN EFI_HANDLE ImageHandle, IN EFI_SYSTEM_TABLE *Sy
     EFI_STATUS StateStatus;
 
     (void)ImageHandle;
+    HandleRollbackDxe(Runtime);
     ProcessRequest(Runtime, &ResetFlags);
     ZeroBytes(gState, sizeof(gState));
     CopyBytes(Header->Magic, "BSLSTATE", 8);
