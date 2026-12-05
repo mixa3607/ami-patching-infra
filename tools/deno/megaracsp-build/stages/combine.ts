@@ -1,5 +1,5 @@
 import { join } from '@std/path';
-import { runUefiModTools, type Stage } from '@imb760/lib';
+import { binCombine, type Stage } from '@imb760/lib';
 import type { MegaracBuildContext } from '../types.ts';
 
 export class CombineStage implements Stage<MegaracBuildContext, void> {
@@ -49,18 +49,12 @@ export class CombineStage implements Stage<MegaracBuildContext, void> {
       if (!(e instanceof Deno.errors.NotFound)) throw e;
     });
 
-    await runUefiModTools(context.repoRoot, [
-      'bin',
-      'combine',
-      '--input',
-      context.baselinePath,
-      '--table',
-      context.partitionsTablePath,
-      '--partitions',
-      stagedDir,
-      '--output',
-      outputPath,
-    ]);
+    await binCombine(context.repoRoot, {
+      input: context.baselinePath,
+      table: context.partitionsTablePath,
+      partitionsDir: stagedDir,
+      output: outputPath,
+    });
 
     context.outputs.finalImage = outputPath;
   }

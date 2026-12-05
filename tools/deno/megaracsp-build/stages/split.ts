@@ -1,5 +1,5 @@
 import { join } from '@std/path';
-import { requireFile, runUefiModTools, sha256File, type Stage } from '@imb760/lib';
+import { binSplit, requireFile, sha256File, type Stage } from '@imb760/lib';
 import type { MegaracBuildContext } from '../types.ts';
 
 export class SplitStage implements Stage<MegaracBuildContext, void> {
@@ -29,15 +29,10 @@ export class SplitStage implements Stage<MegaracBuildContext, void> {
     });
     await Deno.mkdir(outDir, { recursive: true });
 
-    await runUefiModTools(context.repoRoot, [
-      'bin',
-      'split',
-      '--input',
-      context.baselinePath,
-      '--table',
-      context.partitionsTablePath,
-      '--output',
-      outDir,
-    ]);
+    await binSplit(context.repoRoot, {
+      input: context.baselinePath,
+      table: context.partitionsTablePath,
+      outputDir: outDir,
+    });
   }
 }

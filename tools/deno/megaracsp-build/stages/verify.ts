@@ -1,11 +1,6 @@
 import { join, resolve } from '@std/path';
-import { bytesEqual, run, runUefiModTools, sha256File, type Stage } from '@imb760/lib';
-import { z } from 'zod';
+import { binSplit, bytesEqual, run, sha256File, type Stage, ubootEnvRead } from '@imb760/lib';
 import type { MegaracBuildContext } from '../types.ts';
-
-const ubootEnvSchema = z.object({
-  variables: z.record(z.string(), z.string()),
-}).passthrough();
 
 export class VerifyStage implements Stage<MegaracBuildContext, void> {
   readonly name = 'verify';
@@ -28,28 +23,19 @@ export class VerifyStage implements Stage<MegaracBuildContext, void> {
     });
     await Deno.mkdir(partsDir, { recursive: true });
 
-    await runUefiModTools(context.repoRoot, [
-      'bin',
-      'split',
-      '--input',
-      finalImage,
-      '--table',
-      context.partitionsTablePath,
-      '--output',
-      partsDir,
-    ]);
+    await binSplit(context.repoRoot, {
+      input: finalImage,
+      table: context.partitionsTablePath,
+      outputDir: partsDir,
+    });
 
     // 1. Verify U-Boot MAC variables in final image.
     const envJson = join(verifyDir, 'uboot-env.json');
-    await runUefiModTools(context.repoRoot, [
-      'uboot',
-      'env-read',
-      '--input',
+    const env = await ubootEnvRead(
+      context.repoRoot,
       join(partsDir, context.profile.ubootEnv.partition),
-      '--output',
       envJson,
-    ]);
-    const env = ubootEnvSchema.parse(JSON.parse(await Deno.readTextFile(envJson)));
+    );
     for (const key of context.profile.ubootEnv.macVariables) {
       if (env.variables[key] !== context.mac) {
         throw new Error(`Final U-Boot env ${key} mismatch: got ${env.variables[key]}`);
