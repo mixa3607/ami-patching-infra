@@ -57,6 +57,8 @@ recovery:
   power_plug:
     configured: false
     provider: homeassistant
-    api_url: null           # e.g. http://homeassistant.example.lan:8123
-    entity_id: null         # e.g. switch.imb760_psu
-    script: null            # future helper script path
+    api_url: https://homeassistant.example.lan
+    entity_id: switch.smartplug1
+    power_sensor_entity_id: sensor.smartplug1_power
+    token: change-me        # Home Assistant long-lived access token
+    tool: deno task lab:power

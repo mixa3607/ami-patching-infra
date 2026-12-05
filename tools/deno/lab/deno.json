@@ -1,0 +1,4 @@
+{
+  "name": "@imb760/lab",
+  "exports": "./power.ts"
+}

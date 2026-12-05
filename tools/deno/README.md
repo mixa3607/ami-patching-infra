@@ -9,6 +9,7 @@ Components:
 - `ami-build/` (`@imb760/ami-build`) — Axiomtek IMB760 AMI Aptio BIOS build pipeline (`deno task ami:build`).
 - `megaracsp-build/` (`@imb760/megaracsp-build`) — Axiomtek IMB760 MegaRAC SP BMC SPI assembly and verification pipeline
   (`deno task megaracsp:build`).
+- `lab/` (`@imb760/lab`) — Home Assistant smart-plug AC power control CLI (`deno task lab:power status|on|off|cycle`).
 
 ## Verification
 
