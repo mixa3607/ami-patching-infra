@@ -33,7 +33,7 @@ image_name="IMB760_BMC_mixa3607_mod-$version-$patch_version.bin"
 rm -rf "$build_dir"
 mkdir -p "$build_dir"
 
-docker buildx build --platform linux/amd64 \
+docker buildx build --progress=plain --platform linux/amd64 \
   --build-context deno_ws="$repo_root/tools/deno" \
   --build-context uefi_mod_tools="$repo_root/vendor/uefi-mod-tools/install" \
   --build-context orig="$repo_root/original/files" \

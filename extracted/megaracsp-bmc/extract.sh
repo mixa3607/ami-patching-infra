@@ -26,7 +26,7 @@ mkdir -p "$work/data/partitions"
   --table "$here/partitions.json" \
   --output "$work/data/partitions"
 
-docker buildx build --platform linux/amd64 \
+docker buildx build --progress=plain --platform linux/amd64 \
   --build-context parts="$work/data/partitions" \
   --output "type=local,dest=$work/data" \
   .

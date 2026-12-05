@@ -32,7 +32,7 @@ build_dir="$script_dir/build/$patch_version"
 rm -rf "$build_dir"
 mkdir -p "$build_dir"
 
-docker buildx build --platform linux/amd64 \
+docker buildx build --progress=plain --platform linux/amd64 \
   --build-context deno_ws="$repo_root/tools/deno" \
   --build-context ne_cli="$repo_root/tools/uefitool-ne-cli/install" \
   --build-context oe_cli="$repo_root/tools/uefitool-oe-cli/install" \

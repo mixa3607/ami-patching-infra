@@ -7,7 +7,7 @@ repo_root="$(cd ../.. && pwd)"
 
 work="$(mktemp -d .build.XXXXXX)"
 trap 'rm -rf -- "$work"' EXIT
-docker buildx build --platform linux/amd64 \
+docker buildx build --progress=plain --platform linux/amd64 \
   --build-context uefitool="$repo_root/vendor/uefitool-ne/sources" \
   --output "type=local,dest=$work/install" \
   .

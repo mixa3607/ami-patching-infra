@@ -24,7 +24,7 @@ fi
 if [[ ! -x install/uefiextract ]]; then
   work="$(mktemp -d .fetch.XXXXXX)"
   trap 'rm -rf -- "$work"' EXIT
-  docker buildx build --platform linux/amd64 \
+  docker buildx build --progress=plain --platform linux/amd64 \
     --output "type=local,dest=$work/install" \
     .
   test -x "$work/install/uefiextract"
