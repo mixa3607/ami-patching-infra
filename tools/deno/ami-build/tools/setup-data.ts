@@ -32,36 +32,34 @@ export class SetupDataTool {
     if (patches.length === 0) return input;
     await Deno.mkdir(workDir, { recursive: true });
 
-    let current = input;
-    for (const [index, patch] of patches.entries()) {
-      const map = join(workDir, `${index + 1}-${patch.form}-map.json`);
-      const output = join(workDir, `${index + 1}-setup-data.bin`);
+    const pairArgs: string[] = [];
+    for (const patch of patches) {
+      const map = join(workDir, `${patch.form}-map.json`);
       await runUefiModTools(this.context.repoRoot, [
         'uefi',
         'setup-data',
         'map-ifr',
         '--input',
-        current,
+        input,
         '--ifr',
         patch.ifr,
         '--output',
         map,
       ]);
-      await runUefiModTools(this.context.repoRoot, [
-        'uefi',
-        'setup-data',
-        'apply-patch',
-        '--input',
-        current,
-        '--map',
-        map,
-        '--patch',
-        patch.patch,
-        '--output',
-        output,
-      ]);
-      current = output;
+      pairArgs.push('--map', map, '--patch', patch.patch);
     }
-    return current;
+
+    const output = join(workDir, 'setup-data.patched.bin');
+    await runUefiModTools(this.context.repoRoot, [
+      'uefi',
+      'setup-data',
+      'apply-patch',
+      '--input',
+      input,
+      ...pairArgs,
+      '--output',
+      output,
+    ]);
+    return output;
   }
 }

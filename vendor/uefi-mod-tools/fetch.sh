@@ -3,7 +3,7 @@ set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 
 repo="https://github.com/mixa3607/uefi-mod-tools.git"
-commit="61c994bb7c0e9a215d6a47f766cc0b02f46b0bc5"
+commit="89c61bf8f7d6bbff3323ba64595b0efb9d36bc3f"
 
 if [[ -x install/uefi-mod-tools ]]; then
   echo "vendor/uefi-mod-tools already installed."

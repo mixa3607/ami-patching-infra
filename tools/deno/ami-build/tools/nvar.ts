@@ -32,40 +32,34 @@ export class NvarTool {
     if (patches.length === 0) return input;
     await Deno.mkdir(workDir, { recursive: true });
 
-    const nvarMap = join(workDir, 'nvar-map.json');
-    await runUefiModTools(this.context.repoRoot, ['uefi', 'nvar', 'map', '--input', input, '--output', nvarMap]);
-
-    let current = input;
-    for (const [index, patch] of patches.entries()) {
+    const pairArgs: string[] = [];
+    for (const patch of patches) {
       const storeMap = join(workDir, `${patch.form}-store-map.json`);
-      const output = join(workDir, `${index + 1}-${basename(input)}`);
       await runUefiModTools(this.context.repoRoot, [
         'uefi',
         'nvar',
-        'map-ifr-stores',
+        'map',
         '--input',
-        nvarMap,
+        input,
         '--ifr',
         patch.ifr,
         '--output',
         storeMap,
       ]);
-      await runUefiModTools(this.context.repoRoot, [
-        'uefi',
-        'nvar',
-        'apply-patch',
-        '--input',
-        current,
-        '--map',
-        storeMap,
-        '--patch',
-        patch.patch,
-        '--output',
-        output,
-        ...(index === 0 ? [] : ['--ignore-checksums']),
-      ]);
-      current = output;
+      pairArgs.push('--map', storeMap, '--patch', patch.patch);
     }
-    return current;
+
+    const output = join(workDir, `patched-${basename(input)}`);
+    await runUefiModTools(this.context.repoRoot, [
+      'uefi',
+      'nvar',
+      'apply-patch',
+      '--input',
+      input,
+      ...pairArgs,
+      '--output',
+      output,
+    ]);
+    return output;
   }
 }
