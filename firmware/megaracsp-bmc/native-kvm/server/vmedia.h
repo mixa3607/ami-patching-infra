@@ -22,6 +22,8 @@ int vmedia_mount(enum vmedia_drive_id drive, const char *source_spec, bool reado
 	char *err, size_t err_size);
 int vmedia_mount_uploaded(enum vmedia_drive_id drive, const char *tmp_path, const char *display_name,
 	bool readonly, char *err, size_t err_size);
+int vmedia_mount_ws(enum vmedia_drive_id drive, int ws_fd, uint64_t total_bytes, const char *display_name,
+	char *err, size_t err_size);
 int vmedia_unmount(enum vmedia_drive_id drive);
 int vmedia_format_status_json(char *buf, size_t size);
 

@@ -59,6 +59,8 @@ uint8_t hid_ascii_to_usage(uint8_t character, uint8_t *modifier)
 		return 0x2b;
 	}
 	usage = hid_keysym_to_usage(character, modifier);
+	if (usage == 0)
+		return 0;
 	if ((character >= 'A' && character <= 'Z') || strchr(shifted, character) != NULL)
 		*modifier = 0x02;
 	return usage;

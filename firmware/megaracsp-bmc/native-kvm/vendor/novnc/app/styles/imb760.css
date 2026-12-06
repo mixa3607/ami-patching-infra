@@ -126,8 +126,11 @@ body {
     line-height: 1.35;
 }
 
-#imb760_post_button {
-    margin-top: .5rem;
+#imb760_post_button,
+#imb760_vmedia_button {
+    width: 25px;
+    height: 25px;
+    box-sizing: content-box;
 }
 
 #imb760_post_panel {
@@ -162,10 +165,6 @@ body {
     white-space: pre-wrap;
     word-break: break-word;
     font: .78rem/1.45 monospace;
-}
-
-#imb760_vmedia_button {
-    margin-top: .25rem;
 }
 
 #imb760_vmedia_panel {
@@ -257,6 +256,8 @@ body {
 
 .imb760_vm_row button,
 .imb760_vm_header button {
+    flex: 0 0 auto;
+    white-space: nowrap;
     padding: .35rem .65rem;
     border: 1px solid #6d7c85;
     background: #24333b;

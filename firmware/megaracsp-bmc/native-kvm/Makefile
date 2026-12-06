@@ -76,7 +76,7 @@ $(BUILD_DIR)/ami-power-helper: ami-power-helper.c ami-power-helper-start.S $(BUI
 		$(BUILD_DIR)/ami-power-helper-start.o $(BUILD_DIR)/ami-power-helper.o -l:libipmi.so.3
 
 test: | $(BUILD_DIR)
-	$(HOST_CC) -O1 -g -std=c11 -D_FILE_OFFSET_BITS=64 -Wall -Wextra -Werror -Wshadow -fsanitize=address,undefined \
+	$(HOST_CC) -O1 -g -std=c11 -D_FILE_OFFSET_BITS=64 -Wall -Wextra -Werror -Wshadow -pthread -fsanitize=address,undefined \
 		-I$(SERVER_DIR) -o $(BUILD_DIR)/protocol_test \
 		$(SERVER_DIR)/protocol_test.c \
 		$(SERVER_DIR)/util.c \

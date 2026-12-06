@@ -113,6 +113,10 @@ Supported endpoints (protected by the same Basic Auth as KVM/Power):
 - `POST /vmedia/upload?drive=cd|hd&name=...&readonly=0|1` — streams a raw image
   (up to 32 MiB) into `/var/tmp/native-vmedia/` and mounts it immediately; the
   temporary file is removed on unmount or shutdown.
+- `GET /vmedia/ws?drive=cd|hd&size=<bytes>&name=...` (WebSocket) — mounts a
+  read-only browser-local file of any size streamed on demand via `File.slice()`
+  with a 256 KiB read-ahead cache (no BMC storage used; auto-unmounts if the
+  browser tab closes).
 - `POST /vmedia/unmount` — form-encoded `drive=cd|hd`; closes the local iUSB
   session immediately.
 

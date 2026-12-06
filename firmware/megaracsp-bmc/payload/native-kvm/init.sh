@@ -33,6 +33,12 @@ while :; do
 	remaining=$((remaining - 1))
 done
 
+# Prevent cdserverapp/hdserverapp power-save mode from disconnecting the shared
+# AST2500 vHub (which also carries native-kvm HID keyboard/mouse) on media eject.
+if [ -w /conf/vmedia.conf ] && grep -q '^power_consumption_enable=1$' /conf/vmedia.conf; then
+	sed -i 's/^power_consumption_enable=1$/power_consumption_enable=0/' /conf/vmedia.conf || true
+fi
+
 cd "$SELF_DIR" || exit 1
 set -- --web-root "$PWD/vendor" --auth-file "$AUTH_FILE"
 if [ -x "$PWD/ami-power-helper" ]; then

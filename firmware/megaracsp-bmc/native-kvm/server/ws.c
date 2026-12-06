@@ -4,6 +4,7 @@
 #include "util.h"
 
 #include <errno.h>
+#include <poll.h>
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>
@@ -190,6 +191,18 @@ int ws_send(struct websocket *ws, uint8_t opcode, const void *data, size_t lengt
 	return length == 0 ? 0 : kvm_send_all(ws->fd, data, length);
 }
 
+int ws_send_close(struct websocket *ws, uint16_t code, const char *reason)
+{
+	uint8_t payload[125];
+	size_t reason_len = reason != NULL ? strlen(reason) : 0;
+	if (reason_len > sizeof(payload) - 2U)
+		reason_len = sizeof(payload) - 2U;
+	kvm_put_be16(payload, code);
+	if (reason_len > 0)
+		memcpy(payload + 2, reason, reason_len);
+	return ws_send(ws, 8, payload, 2U + reason_len);
+}
+
 static int ws_recv_raw(struct websocket *ws, void *buffer, size_t length)
 {
 	uint8_t *bytes = buffer;
@@ -200,8 +213,11 @@ static int ws_recv_raw(struct websocket *ws, void *buffer, size_t length)
 		if (count < 0) {
 			if (errno == EINTR)
 				continue;
-			if ((errno == EAGAIN || errno == EWOULDBLOCK) && !kvm_stopping)
+			if (errno == EAGAIN || errno == EWOULDBLOCK) {
+				if (ws->fail_on_timeout || kvm_stopping)
+					return -1;
 				continue;
+			}
 			return -1;
 		}
 		bytes += count;
@@ -273,20 +289,99 @@ static int ws_next_data(struct websocket *ws)
 	}
 }
 
+int ws_handle_idle(struct websocket *ws)
+{
+	for (;;) {
+		struct pollfd pfd = {.fd = ws->fd, .events = POLLIN};
+		int rc = poll(&pfd, 1, 0);
+		uint8_t header[2], mask[4], control[125];
+		uint8_t opcode;
+		uint8_t length;
+		unsigned i;
+
+		if (rc < 0) {
+			if (errno == EINTR)
+				continue;
+			return -1;
+		}
+		if (rc == 0)
+			return 0;
+		if ((pfd.revents & (POLLERR | POLLNVAL)) != 0)
+			return -1;
+		if ((pfd.revents & POLLIN) == 0)
+			return (pfd.revents & POLLHUP) != 0 ? -1 : 0;
+
+		if (ws_recv_raw(ws, header, sizeof(header)) < 0 || (header[0] & 0x70U) != 0 ||
+		    (header[1] & 0x80U) == 0)
+			return -1;
+		opcode = header[0] & 0x0fU;
+		length = header[1] & 0x7fU;
+		if ((header[0] & 0x80U) == 0 || (opcode & 8U) == 0 || length > sizeof(control))
+			return -1;
+		if (ws_recv_raw(ws, mask, sizeof(mask)) < 0 ||
+		    (length != 0 && ws_recv_raw(ws, control, length) < 0))
+			return -1;
+		for (i = 0; i < length; ++i)
+			control[i] ^= mask[i & 3U];
+		if (opcode == 8) {
+			ws_send(ws, 8, control, length);
+			return -1;
+		}
+		if (opcode == 9) {
+			if (ws_send(ws, 10, control, length) < 0)
+				return -1;
+		} else if (opcode != 10) {
+			return -1;
+		}
+	}
+}
+
+static void ws_unmask(uint8_t *bytes, size_t count, const uint8_t mask[4], unsigned *offset)
+{
+	unsigned off = *offset & 3U;
+
+	while (count != 0 && (((uintptr_t)bytes) & 3U) != 0) {
+		*bytes++ ^= mask[off];
+		off = (off + 1U) & 3U;
+		count--;
+	}
+	if (count >= 4U) {
+		uint8_t rot[4] = {
+			mask[off],
+			mask[(off + 1U) & 3U],
+			mask[(off + 2U) & 3U],
+			mask[(off + 3U) & 3U],
+		};
+		uint32_t mask32;
+		memcpy(&mask32, rot, sizeof(mask32));
+		while (count >= 4U) {
+			uint32_t word;
+			memcpy(&word, bytes, sizeof(word));
+			word ^= mask32;
+			memcpy(bytes, &word, sizeof(word));
+			bytes += 4;
+			count -= 4U;
+		}
+	}
+	while (count != 0) {
+		*bytes++ ^= mask[off];
+		off = (off + 1U) & 3U;
+		count--;
+	}
+	*offset = off;
+}
+
 int ws_read(struct websocket *ws, void *buffer, size_t length)
 {
 	uint8_t *bytes = buffer;
 	while (length != 0) {
 		size_t count;
-		size_t i;
 		if (ws->remaining == 0 && ws_next_data(ws) < 0)
 			return -1;
 		count = ws->remaining < length ? (size_t)ws->remaining : length;
 		if (ws_recv_raw(ws, bytes, count) < 0)
 			return -1;
-		for (i = 0; i < count; ++i)
-			bytes[i] ^= ws->mask[(ws->mask_offset + i) & 3U];
-		ws->mask_offset = (ws->mask_offset + (unsigned)count) & 3U;
+		ws_unmask(bytes, count, ws->mask, &ws->mask_offset);
 		ws->remaining -= count;
 		bytes += count;
 		length -= count;

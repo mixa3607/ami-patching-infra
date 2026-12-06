@@ -11,6 +11,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -340,6 +341,51 @@ io_fail:
 	send_vmedia_error(fd, 400, "Bad Request", "upload interrupted or disk full");
 }
 
+static void handle_vmedia_ws(int fd, const char *request, const char *path)
+{
+	const char *query = strchr(path, '?');
+	char drive_str[16] = {0};
+	char size_str[32] = {0};
+	char name[128] = {0};
+	char err[192] = {0};
+	char *end = NULL;
+	unsigned long long size_bytes;
+	enum vmedia_drive_id drive;
+	int ws_fd;
+
+	if (query == NULL || http_parse_form_value(query + 1, "drive", drive_str, sizeof(drive_str)) < 0 ||
+	    vmedia_parse_drive(drive_str, &drive) < 0) {
+		send_vmedia_error(fd, 400, "Bad Request", "drive query param must be cd or hd");
+		return;
+	}
+	if (http_parse_form_value(query + 1, "size", size_str, sizeof(size_str)) < 0 ||
+	    size_str[0] < '0' || size_str[0] > '9') {
+		send_vmedia_error(fd, 400, "Bad Request", "valid positive size query param required");
+		return;
+	}
+	errno = 0;
+	size_bytes = strtoull(size_str, &end, 10);
+	if (errno != 0 || end == NULL || *end != '\0' || size_bytes == 0 || size_bytes > (1ULL << 48)) {
+		send_vmedia_error(fd, 400, "Bad Request", "invalid image size");
+		return;
+	}
+	http_parse_form_value(query + 1, "name", name, sizeof(name));
+
+	if (ws_handshake(fd, request) < 0) {
+		http_send_response(fd, 400, "Bad Request", "text/plain", "invalid websocket upgrade\n", 26);
+		return;
+	}
+	ws_fd = fcntl(fd, F_DUPFD_CLOEXEC, 0);
+	if (ws_fd < 0) {
+		struct websocket tmp = {.fd = fd};
+		ws_send_close(&tmp, 1011U, "dup failed");
+		return;
+	}
+	if (vmedia_mount_ws(drive, ws_fd, (uint64_t)size_bytes, name, err, sizeof(err)) < 0) {
+		kvm_log("vmedia ws mount failed: %s", err[0] != '\0' ? err : "unknown error");
+	}
+}
+
 static bool route_host(int fd, const char *method, const char *path, const char *body, size_t body_length)
 {
 	if (strcmp(method, "GET") == 0 && strcmp(path, "/host/status") == 0) {
@@ -426,6 +472,11 @@ static void dispatch_request(int fd, const char *request, const char *method,
 			http_send_response(fd, 400, "Bad Request", "text/plain", "invalid websocket upgrade\n", 26);
 		else
 			rfb_session(fd);
+		return;
+	}
+	if (strcmp(method, "GET") == 0 && strncmp(path, "/vmedia/ws", 10) == 0 &&
+	    (path[10] == '\0' || path[10] == '?')) {
+		handle_vmedia_ws(fd, request, path);
 		return;
 	}
 	if (strcmp(method, "GET") == 0 && web_root_fd >= 0 && strncmp(path, "/novnc/", 7) == 0) {

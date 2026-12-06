@@ -76,25 +76,45 @@ window.addEventListener('load', () => {
     const pasteStatus = document.createElement('p');
     pasteStatus.id = 'imb760_paste_status';
     const updatePasteStatus = () => {
-        const text = clipboard.value;
-        const bytes = new TextEncoder().encode(text).length;
-        const replaced = [...text].filter((character) => character.codePointAt(0) > 0x7f).length;
-        if (bytes > 16 * 1024) {
+        const chars = [...clipboard.value];
+        const count = chars.length;
+        const replaced = chars.filter((character) => character.codePointAt(0) > 0x7f).length;
+        if (count > 16 * 1024) {
             pasteButton.disabled = true;
-            pasteStatus.textContent = `${bytes} bytes exceeds the 16 KiB limit`;
+            pasteStatus.textContent = `${count} chars exceeds the 16 KiB limit`;
         } else {
             pasteButton.disabled = false;
-            pasteStatus.textContent = `${bytes} bytes${replaced ? `; ${replaced} non-ASCII characters become ?` : ''}`;
+            pasteStatus.textContent = `${count} chars${replaced ? `; ${replaced} non-ASCII characters become ?` : ''}`;
         }
     };
     clipboard.addEventListener('input', updatePasteStatus);
     pasteButton.addEventListener('click', () => {
+        const count = [...clipboard.value].length;
+        if (count === 0) {
+            pasteStatus.textContent = 'Clipboard is empty';
+            return;
+        }
+        if (count > 16 * 1024) {
+            pasteStatus.textContent = `${count} chars exceeds the 16 KiB limit`;
+            return;
+        }
+        if (!UI.rfb || !document.documentElement.classList.contains('noVNC_connected')) {
+            pasteStatus.textContent = 'Cannot paste: KVM not connected';
+            return;
+        }
+        if (UI.rfb.viewOnly) {
+            pasteStatus.textContent = 'Cannot paste: View only mode';
+            return;
+        }
         UI.clipboardSend();
-        pasteStatus.textContent = 'Sent to BMC';
+        pasteStatus.textContent = `Sent ${count} chars to BMC`;
     });
     clipboard.insertAdjacentElement('afterend', pasteButton);
     pasteButton.insertAdjacentElement('afterend', pasteStatus);
     updatePasteStatus();
+
+    const controlScroll = document.querySelector('#noVNC_control_bar > .noVNC_scroll');
+    const disconnectButton = document.getElementById('noVNC_disconnect_button');
 
     const postButton = document.createElement('input');
     postButton.type = 'image';
@@ -112,7 +132,7 @@ window.addEventListener('load', () => {
     postRefresh.textContent = 'Refresh';
     const postOutput = document.createElement('pre');
     postPanel.append(postTitle, postRefresh, postOutput);
-    document.getElementById('noVNC_control_bar').append(postButton, postPanel);
+    document.body.append(postPanel);
 
     const postLabels = {
         'a0': 'IDE initialization', 'a1': 'IDE reset', 'a2': 'IDE detect', 'a3': 'IDE enable',
@@ -150,9 +170,14 @@ window.addEventListener('load', () => {
         }
     };
     postButton.addEventListener('click', () => {
-        vmediaPanel.classList.remove('imb760_open');
-        postPanel.classList.toggle('imb760_open');
-        if (postPanel.classList.contains('imb760_open')) refreshPostCodes();
+        const wasOpen = postPanel.classList.contains('imb760_open');
+        UI.closeAllPanels();
+        if (!wasOpen) {
+            UI.openControlbar();
+            postPanel.classList.add('imb760_open');
+            postButton.classList.add('noVNC_selected');
+            refreshPostCodes();
+        }
     });
     postRefresh.addEventListener('click', refreshPostCodes);
 
@@ -193,6 +218,16 @@ window.addEventListener('load', () => {
     };
 
     const driveCards = {};
+    const activeStreams = { cd: null, hd: null };
+    const closeLocalStream = (driveKey) => {
+        const ws = activeStreams[driveKey];
+        if (ws) {
+            activeStreams[driveKey] = null;
+            if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
+                ws.close(1000, 'replaced');
+            }
+        }
+    };
     const buildDriveCard = (driveKey, title, placeholder) => {
         const card = document.createElement('div');
         card.className = 'imb760_vm_card';
@@ -237,10 +272,14 @@ window.addEventListener('load', () => {
         uploadRow.className = 'imb760_vm_row';
         const fileInput = document.createElement('input');
         fileInput.type = 'file';
+        const streamBtn = document.createElement('button');
+        streamBtn.type = 'button';
+        streamBtn.textContent = 'Stream (RO)';
+        streamBtn.title = 'Stream local file in real time without uploading (read-only, any size)';
         const uploadBtn = document.createElement('button');
         uploadBtn.type = 'button';
         uploadBtn.textContent = 'Upload ≤32 MiB';
-        uploadRow.append(fileInput, uploadBtn);
+        uploadRow.append(fileInput, streamBtn, uploadBtn);
 
         card.append(head, meta, urlRow);
         if (rwRow) card.append(rwRow);
@@ -249,6 +288,7 @@ window.addEventListener('load', () => {
 
         const setBusy = (busy) => {
             mountBtn.disabled = busy;
+            streamBtn.disabled = busy;
             uploadBtn.disabled = busy;
             if (busy) ejectBtn.disabled = true;
         };
@@ -259,6 +299,7 @@ window.addEventListener('load', () => {
                 vmediaNotice.textContent = `Enter an http:// URL or /path for ${title}.`;
                 return;
             }
+            closeLocalStream(driveKey);
             setBusy(true);
             vmediaNotice.textContent = `Mounting ${title}...`;
             try {
@@ -286,6 +327,7 @@ window.addEventListener('load', () => {
         });
 
         ejectBtn.addEventListener('click', async () => {
+            closeLocalStream(driveKey);
             setBusy(true);
             vmediaNotice.textContent = `Ejecting ${title}...`;
             try {
@@ -307,6 +349,107 @@ window.addEventListener('load', () => {
             }
         });
 
+        streamBtn.addEventListener('click', () => {
+            const file = fileInput.files && fileInput.files[0];
+            if (!file) {
+                vmediaNotice.textContent = `Select a file to stream for ${title}.`;
+                return;
+            }
+            if (file.size === 0) {
+                vmediaNotice.textContent = `Selected file is empty.`;
+                return;
+            }
+            closeLocalStream(driveKey);
+            setBusy(true);
+            vmediaNotice.textContent = `Connecting stream for ${file.name} (${formatBytes(file.size)})...`;
+
+            const wsProto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const params = new URLSearchParams({
+                drive: driveKey,
+                size: String(file.size),
+                name: file.name.slice(0, 96),
+            });
+            const ws = new WebSocket(`${wsProto}//${window.location.host}/vmedia/ws?${params.toString()}`);
+            ws.binaryType = 'arraybuffer';
+            activeStreams[driveKey] = ws;
+            let mounted = false;
+            let readChain = Promise.resolve();
+
+            ws.addEventListener('message', (event) => {
+                if (typeof event.data === 'string') {
+                    try {
+                        const msg = JSON.parse(event.data);
+                        if (msg && msg.mounted) {
+                            mounted = true;
+                            setBusy(false);
+                            vmediaNotice.textContent = `Streaming ${file.name} (${formatBytes(file.size)}, RO) — keep this tab open.`;
+                            refreshVmedia();
+                        }
+                    } catch {
+                        /* ignore non-JSON status text */
+                    }
+                    return;
+                }
+                if (!(event.data instanceof ArrayBuffer)) return;
+                const reqBuf = event.data;
+                readChain = readChain.then(async () => {
+                    if (ws.readyState !== WebSocket.OPEN || reqBuf.byteLength !== 17) return;
+                    const view = new DataView(reqBuf);
+                    const op = view.getUint8(0);
+                    const seq = view.getUint32(1, false);
+                    if (op !== 1) return;
+                    const offset = Number(view.getBigUint64(5, false));
+                    const length = view.getUint32(13, false);
+                    try {
+                        const chunk = await file.slice(offset, offset + length).arrayBuffer();
+                        if (ws.readyState !== WebSocket.OPEN) return;
+                        if (chunk.byteLength !== length) {
+                            const errResp = new Uint8Array(9);
+                            const errView = new DataView(errResp.buffer);
+                            errView.setUint8(0, 1);
+                            errView.setUint32(1, seq, false);
+                            errView.setUint32(5, 0, false);
+                            ws.send(errResp);
+                            return;
+                        }
+                        const hdr = new Uint8Array(9);
+                        const hdrView = new DataView(hdr.buffer);
+                        hdrView.setUint8(0, 0);
+                        hdrView.setUint32(1, seq, false);
+                        hdrView.setUint32(5, length, false);
+                        ws.send(new Blob([hdr, chunk]));
+                    } catch {
+                        if (ws.readyState !== WebSocket.OPEN) return;
+                        const errResp = new Uint8Array(9);
+                        const errView = new DataView(errResp.buffer);
+                        errView.setUint8(0, 1);
+                        errView.setUint32(1, seq, false);
+                        errView.setUint32(5, 0, false);
+                        ws.send(errResp);
+                    }
+                });
+            });
+
+            ws.addEventListener('error', () => {
+                if (activeStreams[driveKey] === ws && !mounted) {
+                    vmediaNotice.textContent = `Stream error for ${title}.`;
+                }
+            });
+
+            ws.addEventListener('close', (event) => {
+                if (activeStreams[driveKey] === ws) {
+                    activeStreams[driveKey] = null;
+                    setBusy(false);
+                    if (!mounted) {
+                        vmediaNotice.textContent = `Stream mount failed: ${event.reason || 'connection closed'}`;
+                    } else if (event.reason && event.reason !== 'unmounted' && event.reason !== 'replaced') {
+                        vmediaNotice.textContent = `${title} stream stopped: ${event.reason}`;
+                    }
+                    refreshVmedia();
+                }
+            });
+        });
+
         uploadBtn.addEventListener('click', async () => {
             const file = fileInput.files && fileInput.files[0];
             if (!file) {
@@ -314,9 +457,10 @@ window.addEventListener('load', () => {
                 return;
             }
             if (file.size > 32 * 1024 * 1024) {
-                vmediaNotice.textContent = `File exceeds 32 MiB upload limit — use HTTP URL streaming instead.`;
+                vmediaNotice.textContent = `File exceeds 32 MiB upload limit — use Stream (RO) or HTTP URL instead.`;
                 return;
             }
+            closeLocalStream(driveKey);
             setBusy(true);
             vmediaNotice.textContent = `Uploading ${file.name} (${formatBytes(file.size)})...`;
             try {
@@ -349,7 +493,14 @@ window.addEventListener('load', () => {
 
     buildDriveCard('cd', 'Virtual CD/DVD', 'http://host:8000/image.iso or /path/image.iso');
     buildDriveCard('hd', 'Virtual Hard Disk', 'http://host:8000/disk.img or /path/disk.img');
-    document.getElementById('noVNC_control_bar').append(vmediaButton, vmediaPanel);
+    if (disconnectButton) {
+        disconnectButton.before(vmediaButton, postButton);
+    } else if (controlScroll) {
+        controlScroll.append(vmediaButton, postButton);
+    } else {
+        document.getElementById('noVNC_control_bar').append(vmediaButton, postButton);
+    }
+    document.body.append(vmediaPanel);
 
     const renderVmediaStatus = (data) => {
         if (!data || !data.drives) return;
@@ -383,16 +534,34 @@ window.addEventListener('load', () => {
     };
 
     let vmediaTimer = null;
-    vmediaButton.addEventListener('click', () => {
+    const closePostPanel = () => {
         postPanel.classList.remove('imb760_open');
-        const open = vmediaPanel.classList.toggle('imb760_open');
-        if (open) {
+        postButton.classList.remove('noVNC_selected');
+    };
+    const closeVmediaPanel = () => {
+        vmediaPanel.classList.remove('imb760_open');
+        vmediaButton.classList.remove('noVNC_selected');
+        if (vmediaTimer) {
+            clearInterval(vmediaTimer);
+            vmediaTimer = null;
+        }
+    };
+    const origCloseAllPanels = UI.closeAllPanels.bind(UI);
+    UI.closeAllPanels = () => {
+        origCloseAllPanels();
+        closePostPanel();
+        closeVmediaPanel();
+    };
+    vmediaButton.addEventListener('click', () => {
+        const wasOpen = vmediaPanel.classList.contains('imb760_open');
+        UI.closeAllPanels();
+        if (!wasOpen) {
+            UI.openControlbar();
+            vmediaPanel.classList.add('imb760_open');
+            vmediaButton.classList.add('noVNC_selected');
             vmediaNotice.textContent = '';
             refreshVmedia();
             if (!vmediaTimer) vmediaTimer = setInterval(refreshVmedia, 2000);
-        } else if (vmediaTimer) {
-            clearInterval(vmediaTimer);
-            vmediaTimer = null;
         }
     });
     vmediaRefreshBtn.addEventListener('click', refreshVmedia);

@@ -2,6 +2,7 @@
 #define _FILE_OFFSET_BITS 64
 #include "vmedia_source.h"
 #include "util.h"
+#include "ws.h"
 
 #include <arpa/inet.h>
 #include <ctype.h>
@@ -22,6 +23,15 @@
 enum vmedia_source_kind {
 	VMEDIA_SRC_FILE = 0,
 	VMEDIA_SRC_HTTP = 1,
+	VMEDIA_SRC_WS = 2,
+};
+
+#define VMEDIA_CACHE_SLOTS 2U
+
+struct vmedia_cache_slot {
+	uint8_t *data;
+	uint64_t offset;
+	size_t len;
 };
 
 struct vmedia_source {
@@ -32,13 +42,21 @@ struct vmedia_source {
 	/* File backing */
 	int file_fd;
 	char file_path[512];
-	/* HTTP backing */
+	/* HTTP / WS shared read-ahead cache */
 	struct vmedia_http_url url;
 	struct in_addr resolved_ip;
 	int http_fd;
-	uint8_t *cache;
-	uint64_t cache_offset;
-	size_t cache_len;
+	struct vmedia_cache_slot cache[VMEDIA_CACHE_SLOTS];
+	unsigned cache_next;
+	/* WebSocket RO backing with 1-ahead pipelined prefetch */
+	struct websocket ws;
+	uint32_t ws_seq;
+	bool ws_closed;
+	bool ws_prefetch_inflight;
+	uint32_t ws_prefetch_seq;
+	uint64_t ws_prefetch_offset;
+	size_t ws_prefetch_len;
+	unsigned ws_prefetch_slot;
 };
 
 static void set_err(char *err, size_t err_size, const char *msg)
@@ -483,8 +501,9 @@ struct vmedia_source *vmedia_source_open_http(const char *url, char *err, size_t
 	src->readonly = true;
 	src->file_fd = -1;
 	src->http_fd = -1;
-	src->cache = malloc(VMEDIA_HTTP_CACHE_SIZE);
-	if (src->cache == NULL) {
+	src->ws.fd = -1;
+	src->cache[0].data = malloc(VMEDIA_HTTP_CACHE_SIZE);
+	if (src->cache[0].data == NULL) {
 		free(src);
 		set_err(err, err_size, "out of memory");
 		return NULL;
@@ -603,22 +622,266 @@ struct vmedia_source *vmedia_source_open_file(const char *path, bool readonly, b
 	src->unlink_on_close = unlink_on_close;
 	src->file_fd = fd;
 	src->http_fd = -1;
+	src->ws.fd = -1;
 	snprintf(src->file_path, sizeof(src->file_path), "%s", path);
 	return src;
 }
 
-void vmedia_source_close(struct vmedia_source *src)
+static void put_be64(uint8_t out[8], uint64_t value)
+{
+	for (unsigned i = 0; i < 8; ++i)
+		out[7 - i] = (uint8_t)(value >> (i * 8U));
+}
+
+static int ws_send_read_req(struct vmedia_source *src, uint64_t offset, size_t len, uint32_t *seq_out)
+{
+	uint8_t req[VMEDIA_WS_REQ_SIZE];
+	uint32_t seq;
+
+	if (len == 0 || src->ws_closed || src->ws.fd < 0 || len > VMEDIA_HTTP_CACHE_SIZE)
+		return -1;
+	seq = src->ws_seq++;
+	if (seq == 0)
+		seq = src->ws_seq++;
+	req[0] = (uint8_t)VMEDIA_WS_OP_READ;
+	kvm_put_be32(req + 1, seq);
+	put_be64(req + 5, offset);
+	kvm_put_be32(req + 13, (uint32_t)len);
+
+	if (ws_send(&src->ws, 2, req, sizeof(req)) < 0) {
+		src->ws_closed = true;
+		return -1;
+	}
+	*seq_out = seq;
+	return 0;
+}
+
+static int ws_recv_read_resp(struct vmedia_source *src, uint32_t expected_seq, uint8_t *buf, size_t expected_len)
+{
+	uint8_t resp_hdr[VMEDIA_WS_RESP_HDR_SIZE];
+	uint32_t resp_seq;
+	uint32_t resp_len;
+
+	if (src->ws_closed || src->ws.fd < 0)
+		return -1;
+	if (ws_read(&src->ws, resp_hdr, sizeof(resp_hdr)) < 0) {
+		src->ws_closed = true;
+		return -1;
+	}
+	resp_seq = kvm_read_be32(resp_hdr + 1);
+	resp_len = kvm_read_be32(resp_hdr + 5);
+	if (resp_seq != expected_seq) {
+		src->ws_closed = true;
+		return -1;
+	}
+	if (resp_hdr[0] != 0) {
+		if (resp_len != 0 || src->ws.remaining != 0 || src->ws.fragmented)
+			src->ws_closed = true;
+		return -1;
+	}
+	if (resp_len != (uint32_t)expected_len) {
+		src->ws_closed = true;
+		return -1;
+	}
+	if (ws_read(&src->ws, buf, expected_len) < 0 || src->ws.remaining != 0 || src->ws.fragmented) {
+		src->ws_closed = true;
+		return -1;
+	}
+	return 0;
+}
+
+static int ws_collect_prefetch(struct vmedia_source *src)
+{
+	unsigned slot_idx;
+	uint32_t seq;
+	uint64_t off;
+	size_t len;
+
+	if (!src->ws_prefetch_inflight)
+		return 0;
+	slot_idx = src->ws_prefetch_slot;
+	seq = src->ws_prefetch_seq;
+	off = src->ws_prefetch_offset;
+	len = src->ws_prefetch_len;
+	src->ws_prefetch_inflight = false;
+	src->cache[slot_idx].len = 0;
+
+	if (ws_recv_read_resp(src, seq, src->cache[slot_idx].data, len) < 0)
+		return -1;
+	src->cache[slot_idx].offset = off;
+	src->cache[slot_idx].len = len;
+	return 0;
+}
+
+static int find_cache_hit(const struct vmedia_source *src, uint64_t pos)
+{
+	for (unsigned i = 0; i < VMEDIA_CACHE_SLOTS; ++i) {
+		if (src->cache[i].data != NULL && src->cache[i].len > 0 &&
+		    pos >= src->cache[i].offset && pos < src->cache[i].offset + src->cache[i].len)
+			return (int)i;
+	}
+	return -1;
+}
+
+static void ws_maybe_start_prefetch(struct vmedia_source *src, uint64_t next_off, unsigned target_slot)
+{
+	size_t next_len;
+	uint32_t seq = 0;
+
+	if (src->kind != VMEDIA_SRC_WS || src->ws_closed || src->ws_prefetch_inflight)
+		return;
+	if (next_off >= src->total_bytes || src->cache[target_slot].data == NULL)
+		return;
+	if (find_cache_hit(src, next_off) >= 0)
+		return;
+	next_len = VMEDIA_HTTP_CACHE_SIZE;
+	if (next_off + next_len > src->total_bytes)
+		next_len = (size_t)(src->total_bytes - next_off);
+	if (ws_send_read_req(src, next_off, next_len, &seq) < 0)
+		return;
+	src->cache[target_slot].len = 0;
+	src->ws_prefetch_inflight = true;
+	src->ws_prefetch_seq = seq;
+	src->ws_prefetch_offset = next_off;
+	src->ws_prefetch_len = next_len;
+	src->ws_prefetch_slot = target_slot;
+}
+
+static int ws_fetch_range(struct vmedia_source *src, uint64_t offset, uint8_t *buf, size_t len)
+{
+	uint32_t seq = 0;
+	if (len == 0)
+		return 0;
+	if (ws_send_read_req(src, offset, len, &seq) < 0)
+		return -1;
+	return ws_recv_read_resp(src, seq, buf, len);
+}
+
+struct vmedia_source *vmedia_source_open_ws(int ws_fd, uint64_t total_bytes, char *err, size_t err_size)
+{
+	struct vmedia_source *src;
+	struct timeval tv = {.tv_sec = 15, .tv_usec = 0};
+	int one = 1;
+	int rcvbuf = 512 * 1024;
+
+	if (ws_fd < 0 || total_bytes == 0) {
+		if (ws_fd >= 0)
+			close(ws_fd);
+		set_err(err, err_size, "invalid browser stream parameters");
+		return NULL;
+	}
+	src = calloc(1, sizeof(*src));
+	if (src == NULL) {
+		close(ws_fd);
+		set_err(err, err_size, "out of memory");
+		return NULL;
+	}
+	for (unsigned i = 0; i < VMEDIA_CACHE_SLOTS; ++i) {
+		src->cache[i].data = malloc(VMEDIA_HTTP_CACHE_SIZE);
+		if (src->cache[i].data == NULL) {
+			for (unsigned j = 0; j < i; ++j)
+				free(src->cache[j].data);
+			close(ws_fd);
+			free(src);
+			set_err(err, err_size, "out of memory");
+			return NULL;
+		}
+	}
+	setsockopt(ws_fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+	setsockopt(ws_fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+	setsockopt(ws_fd, SOL_SOCKET, SO_RCVBUF, &rcvbuf, sizeof(rcvbuf));
+	setsockopt(ws_fd, SOL_SOCKET, SO_KEEPALIVE, &one, sizeof(one));
+	setsockopt(ws_fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
+
+	src->kind = VMEDIA_SRC_WS;
+	src->total_bytes = total_bytes;
+	src->readonly = true;
+	src->file_fd = -1;
+	src->http_fd = -1;
+	src->ws.fd = ws_fd;
+	src->ws.fail_on_timeout = true;
+	src->ws_seq = 1;
+	return src;
+}
+
+int vmedia_source_watch_fd(const struct vmedia_source *src)
+{
+	if (src == NULL || src->kind != VMEDIA_SRC_WS || src->ws_closed)
+		return -1;
+	return src->ws.fd;
+}
+
+int vmedia_source_handle_idle(struct vmedia_source *src)
+{
+	if (src == NULL || src->kind != VMEDIA_SRC_WS)
+		return 0;
+	if (src->ws_closed || src->ws.fd < 0)
+		return -1;
+	if (src->ws_prefetch_inflight) {
+		if (ws_collect_prefetch(src) < 0 && src->ws_closed)
+			return -1;
+		return 0;
+	}
+	if (ws_handle_idle(&src->ws) < 0) {
+		src->ws_closed = true;
+		return -1;
+	}
+	return 0;
+}
+
+void vmedia_source_abort(struct vmedia_source *src)
+{
+	if (src == NULL || src->kind != VMEDIA_SRC_WS || src->ws.fd < 0)
+		return;
+	shutdown(src->ws.fd, SHUT_RD);
+}
+
+bool vmedia_source_is_disconnected(const struct vmedia_source *src)
+{
+	return src != NULL && src->kind == VMEDIA_SRC_WS && src->ws_closed;
+}
+
+int vmedia_source_send_ready(struct vmedia_source *src, int usb_slot)
+{
+	char msg[64];
+	int len;
+	if (src == NULL || src->kind != VMEDIA_SRC_WS || src->ws_closed || src->ws.fd < 0)
+		return 0;
+	len = snprintf(msg, sizeof(msg), "{\"mounted\":true,\"usb_slot\":%d}", usb_slot);
+	if (len <= 0 || (size_t)len >= sizeof(msg))
+		return -1;
+	if (ws_send(&src->ws, 1, msg, (size_t)len) < 0) {
+		src->ws_closed = true;
+		return -1;
+	}
+	return 0;
+}
+
+void vmedia_source_close_with_status(struct vmedia_source *src, uint16_t ws_code, const char *reason)
 {
 	if (src == NULL)
 		return;
+	if (src->kind == VMEDIA_SRC_WS && src->ws.fd >= 0) {
+		if (!src->ws_closed)
+			ws_send_close(&src->ws, ws_code, reason != NULL ? reason : "unmounted");
+		shutdown(src->ws.fd, SHUT_RDWR);
+		close(src->ws.fd);
+		src->ws.fd = -1;
+	}
 	if (src->http_fd >= 0)
 		close(src->http_fd);
 	if (src->file_fd >= 0)
 		close(src->file_fd);
 	if (src->unlink_on_close && src->file_path[0] != '\0')
 		unlink(src->file_path);
-	free(src->cache);
+	for (unsigned i = 0; i < VMEDIA_CACHE_SLOTS; ++i)
+		free(src->cache[i].data);
 	free(src);
+}
+
+void vmedia_source_close(struct vmedia_source *src)
+{
+	vmedia_source_close_with_status(src, 1000U, NULL);
 }
 
 uint64_t vmedia_source_size(const struct vmedia_source *src)
@@ -662,17 +925,29 @@ int vmedia_source_read(void *ctx, uint64_t offset, uint8_t *buf, size_t len)
 		return 0;
 	}
 
-	/* HTTP Range source with 256 KiB read-ahead cache */
+	/* HTTP Range or WebSocket RO source with 256 KiB read-ahead cache (+ 1-ahead WS prefetch) */
 	while (done < avail) {
 		uint64_t cur = offset + done;
 		size_t rem = avail - done;
-		if (src->cache_len > 0 && cur >= src->cache_offset && cur < src->cache_offset + src->cache_len) {
-			size_t c_off = (size_t)(cur - src->cache_offset);
-			size_t c_avail = src->cache_len - c_off;
+		int hit = find_cache_hit(src, cur);
+		unsigned slot_idx;
+		int fetch_rc;
+
+		if (hit >= 0) {
+			struct vmedia_cache_slot *slot = &src->cache[hit];
+			size_t c_off = (size_t)(cur - slot->offset);
+			size_t c_avail = slot->len - c_off;
 			size_t take = rem < c_avail ? rem : c_avail;
-			memcpy(buf + done, src->cache + c_off, take);
+			memcpy(buf + done, slot->data + c_off, take);
 			done += take;
+			ws_maybe_start_prefetch(src, slot->offset + slot->len, (unsigned)hit ^ 1U);
 			continue;
+		}
+		if (src->kind == VMEDIA_SRC_WS && src->ws_prefetch_inflight) {
+			if (ws_collect_prefetch(src) < 0 && src->ws_closed)
+				return -1;
+			if (find_cache_hit(src, cur) >= 0)
+				continue;
 		}
 		/* Refill read-ahead window aligned to 4 KiB */
 		uint64_t win_off = cur & ~4095ULL;
@@ -683,12 +958,21 @@ int vmedia_source_read(void *ctx, uint64_t offset, uint8_t *buf, size_t len)
 			win_off = cur;
 			win_len = rem;
 		}
-		if (http_fetch_range(src, win_off, src->cache, win_len) < 0) {
-			src->cache_len = 0;
+		if (src->kind == VMEDIA_SRC_WS) {
+			slot_idx = src->cache_next;
+			src->cache_next ^= 1U;
+			fetch_rc = ws_fetch_range(src, win_off, src->cache[slot_idx].data, win_len);
+		} else {
+			slot_idx = 0;
+			fetch_rc = http_fetch_range(src, win_off, src->cache[0].data, win_len);
+		}
+		if (fetch_rc < 0) {
+			src->cache[slot_idx].len = 0;
 			return -1;
 		}
-		src->cache_offset = win_off;
-		src->cache_len = win_len;
+		src->cache[slot_idx].offset = win_off;
+		src->cache[slot_idx].len = win_len;
+		ws_maybe_start_prefetch(src, win_off + win_len, slot_idx ^ 1U);
 	}
 	return 0;
 }

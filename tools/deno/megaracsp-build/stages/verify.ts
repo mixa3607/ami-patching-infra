@@ -65,6 +65,10 @@ export class VerifyStage implements Stage<MegaracBuildContext, void> {
       if (actualUsers !== expectedUsers) {
         throw new Error(`native-kvm.users mismatch in ${partition}`);
       }
+      const actualVmediaConf = await Deno.readTextFile(join(dest, 'vmedia.conf'));
+      if (!/^power_consumption_enable=0$/m.test(actualVmediaConf)) {
+        throw new Error(`vmedia.conf power_consumption_enable is not 0 in ${partition}`);
+      }
       for (const extra of context.profile.configJffs2.extraFiles) {
         const [expectedExtra, actualExtra] = await Promise.all([
           Deno.readFile(resolve(context.firmwareDir, extra.source)),

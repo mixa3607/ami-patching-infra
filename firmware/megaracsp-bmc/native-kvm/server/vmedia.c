@@ -73,18 +73,39 @@ static int connect_local_iusb(uint16_t port)
 	return fd;
 }
 
-static int recv_iusb_packet_poll(int sock_fd, int stop_fd, uint8_t *buf, size_t cap, size_t *out_len)
+static int recv_iusb_packet_poll(int sock_fd, int stop_fd, int watch_fd,
+	uint8_t *buf, size_t cap, size_t *out_len)
 {
 	size_t got = 0;
 	uint32_t data_pkt_len = 0;
 	size_t target = IUSB_HEADER_SIZE;
 
 	while (got < target) {
-		struct pollfd pfds[2] = {
-			{.fd = sock_fd, .events = POLLIN},
-			{.fd = stop_fd, .events = POLLIN},
-		};
-		int rc = poll(pfds, stop_fd >= 0 ? 2 : 1, 1000);
+		struct pollfd pfds[3];
+		nfds_t nfds = 0;
+		int stop_idx = -1;
+		int watch_idx = -1;
+		int rc;
+
+		pfds[nfds].fd = sock_fd;
+		pfds[nfds].events = POLLIN;
+		pfds[nfds].revents = 0;
+		nfds++;
+		if (stop_fd >= 0) {
+			stop_idx = (int)nfds;
+			pfds[nfds].fd = stop_fd;
+			pfds[nfds].events = POLLIN;
+			pfds[nfds].revents = 0;
+			nfds++;
+		}
+		if (watch_fd >= 0 && got == 0) {
+			watch_idx = (int)nfds;
+			pfds[nfds].fd = watch_fd;
+			pfds[nfds].events = POLLIN;
+			pfds[nfds].revents = 0;
+			nfds++;
+		}
+		rc = poll(pfds, nfds, 1000);
 		if (rc < 0) {
 			if (errno == EINTR)
 				continue;
@@ -95,8 +116,10 @@ static int recv_iusb_packet_poll(int sock_fd, int stop_fd, uint8_t *buf, size_t 
 				return 1;
 			continue;
 		}
-		if (stop_fd >= 0 && (pfds[1].revents & (POLLIN | POLLHUP | POLLERR)) != 0)
+		if (stop_idx >= 0 && (pfds[stop_idx].revents & (POLLIN | POLLHUP | POLLERR)) != 0)
 			return 1;
+		if (watch_idx >= 0 && (pfds[watch_idx].revents & (POLLIN | POLLHUP | POLLERR | POLLNVAL)) != 0)
+			return 2;
 		if ((pfds[0].revents & (POLLERR | POLLNVAL)) != 0)
 			return -1;
 		if ((pfds[0].revents & (POLLIN | POLLHUP)) != 0) {
@@ -129,18 +152,23 @@ static void *vmedia_worker(void *arg)
 	int stop_fd;
 	uint8_t usb_instance;
 	const char *disconnect_reason = NULL;
-
+	struct vmedia_source *local_source;
 	struct vmedia_block_device local_dev;
 
 	pthread_mutex_lock(&slot->lock);
 	sock_fd = slot->sock_fd;
 	stop_fd = slot->stop_pipe[0];
 	usb_instance = (uint8_t)slot->usb_slot;
+	local_source = slot->source;
 	local_dev = slot->dev;
 	pthread_mutex_unlock(&slot->lock);
 
 	if (req == NULL || resp == NULL) {
 		disconnect_reason = "out of memory";
+		goto out;
+	}
+	if (vmedia_source_send_ready(local_source, (int)usb_instance) < 0) {
+		disconnect_reason = "browser disconnected";
 		goto out;
 	}
 
@@ -153,10 +181,18 @@ static void *vmedia_worker(void *arg)
 		size_t req_len = 0;
 		size_t resp_len = 0;
 		enum vmedia_scsi_action action;
-		int rc = recv_iusb_packet_poll(sock_fd, stop_fd, req, IUSB_MAX_PACKET_SIZE, &req_len);
+		int watch_fd = vmedia_source_watch_fd(local_source);
+		int rc = recv_iusb_packet_poll(sock_fd, stop_fd, watch_fd, req, IUSB_MAX_PACKET_SIZE, &req_len);
 		if (rc == 1) {
 			/* Local unmount or server shutdown requested */
 			break;
+		}
+		if (rc == 2) {
+			if (vmedia_source_handle_idle(local_source) < 0) {
+				disconnect_reason = "browser disconnected";
+				break;
+			}
+			continue;
 		}
 		if (rc < 0) {
 			disconnect_reason = "connection closed by media server";
@@ -183,6 +219,10 @@ static void *vmedia_worker(void *arg)
 			disconnect_reason = "ejected by host";
 			break;
 		}
+		if (vmedia_source_is_disconnected(local_source)) {
+			disconnect_reason = "browser disconnected";
+			break;
+		}
 	}
 
 out:
@@ -195,7 +235,8 @@ out:
 		close(slot->sock_fd);
 		slot->sock_fd = -1;
 	}
-	vmedia_source_close(slot->source);
+	vmedia_source_close_with_status(slot->source, 1000U,
+		disconnect_reason != NULL ? disconnect_reason : "unmounted");
 	slot->source = NULL;
 	slot->mounted = false;
 	slot->usb_slot = -1;
@@ -223,6 +264,7 @@ static void stop_slot_locked_release(struct vmedia_slot *slot)
 			ssize_t ignored = write(slot->stop_pipe[1], &byte, 1);
 			(void)ignored;
 		}
+		vmedia_source_abort(slot->source);
 		tid = slot->thread;
 		join_needed = true;
 	}
@@ -318,9 +360,10 @@ static int mount_with_source(enum vmedia_drive_id drive, struct vmedia_source *s
 	int pipe_fds[2] = {-1, -1};
 
 	if (!vmedia_initialized || drive >= VMEDIA_DRIVE_COUNT || source == NULL) {
-		vmedia_source_close(source);
+		const char *msg = "virtual media not initialized";
+		vmedia_source_close_with_status(source, 1011U, msg);
 		if (err != NULL && err_size != 0)
-			snprintf(err, err_size, "virtual media not initialized");
+			snprintf(err, err_size, "%s", msg);
 		return -1;
 	}
 	slot = &slots[drive];
@@ -332,31 +375,36 @@ static int mount_with_source(enum vmedia_drive_id drive, struct vmedia_source *s
 
 	sock_fd = connect_local_iusb(slot->tcp_port);
 	if (sock_fd < 0) {
-		vmedia_source_close(source);
+		char msg[160];
+		snprintf(msg, sizeof(msg), "cannot connect to local %s server on 127.0.0.1:%u",
+			slot->is_cdrom ? "cdserverapp" : "hdserverapp", (unsigned)slot->tcp_port);
+		vmedia_source_close_with_status(source, 1011U, msg);
 		if (err != NULL && err_size != 0)
-			snprintf(err, err_size, "cannot connect to local %s server on 127.0.0.1:%u",
-				slot->is_cdrom ? "cdserverapp" : "hdserverapp", (unsigned)slot->tcp_port);
+			snprintf(err, err_size, "%s", msg);
 		return -1;
 	}
 
 	iusb_build_local_auth(auth_pkt);
 	if (kvm_send_all(sock_fd, auth_pkt, sizeof(auth_pkt)) < 0 ||
-	    recv_iusb_packet_poll(sock_fd, -1, ack_pkt, sizeof(ack_pkt), &ack_len) != 0 ||
+	    recv_iusb_packet_poll(sock_fd, -1, -1, ack_pkt, sizeof(ack_pkt), &ack_len) != 0 ||
 	    iusb_parse_auth_ack(ack_pkt, ack_len, &ack_status, &usb_instance) < 0 ||
 	    ack_status != IUSB_AUTH_ACCEPTED) {
+		char msg[160];
+		snprintf(msg, sizeof(msg), "iUSB auth rejected by %s (status=%u)",
+			slot->is_cdrom ? "cdserverapp" : "hdserverapp", (unsigned)ack_status);
 		close(sock_fd);
-		vmedia_source_close(source);
+		vmedia_source_close_with_status(source, 1011U, msg);
 		if (err != NULL && err_size != 0)
-			snprintf(err, err_size, "iUSB auth rejected by %s (status=%u)",
-				slot->is_cdrom ? "cdserverapp" : "hdserverapp", (unsigned)ack_status);
+			snprintf(err, err_size, "%s", msg);
 		return -1;
 	}
 
 	if (pipe2(pipe_fds, O_CLOEXEC | O_NONBLOCK) < 0) {
+		const char *msg = "pipe creation failed";
 		close(sock_fd);
-		vmedia_source_close(source);
+		vmedia_source_close_with_status(source, 1011U, msg);
 		if (err != NULL && err_size != 0)
-			snprintf(err, err_size, "pipe creation failed");
+			snprintf(err, err_size, "%s", msg);
 		return -1;
 	}
 
@@ -389,7 +437,7 @@ static int mount_with_source(enum vmedia_drive_id drive, struct vmedia_source *s
 		slot->stop_pipe[1] = -1;
 		close(slot->sock_fd);
 		slot->sock_fd = -1;
-		vmedia_source_close(slot->source);
+		vmedia_source_close_with_status(slot->source, 1011U, "failed to start vmedia worker thread");
 		slot->source = NULL;
 		pthread_mutex_unlock(&slot->lock);
 		if (err != NULL && err_size != 0)
@@ -437,6 +485,18 @@ int vmedia_mount_uploaded(enum vmedia_drive_id drive, const char *tmp_path, cons
 		return -1;
 	}
 	snprintf(label, sizeof(label), "upload:%s",
+		(display_name != NULL && display_name[0] != '\0') ? display_name : "image");
+	return mount_with_source(drive, source, label, err, err_size);
+}
+
+int vmedia_mount_ws(enum vmedia_drive_id drive, int ws_fd, uint64_t total_bytes, const char *display_name,
+	char *err, size_t err_size)
+{
+	struct vmedia_source *source = vmedia_source_open_ws(ws_fd, total_bytes, err, err_size);
+	char label[512];
+	if (source == NULL)
+		return -1;
+	snprintf(label, sizeof(label), "browser:%s",
 		(display_name != NULL && display_name[0] != '\0') ? display_name : "image");
 	return mount_with_source(drive, source, label, err, err_size);
 }

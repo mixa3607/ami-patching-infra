@@ -19,6 +19,9 @@
 
 #define IUSB_BUFFER_SIZE 16384
 #define QUEUE_FULL_WARNING 100
+#define PASTE_KEY_HOLD_MS 15U
+#define PASTE_KEY_RELEASE_MS 15U
+#define PASTE_ENTER_EXTRA_MS 15U
 #define ADVISERD_GLOBAL_BASE ((off_t)0x27588)
 #define ADVISERD_MOUSE_ADDRESS (ADVISERD_GLOBAL_BASE + 24)
 #define ADVISERD_KEYBOARD_ADDRESS (ADVISERD_GLOBAL_BASE + 36)
@@ -74,6 +77,16 @@ static void form_hid_header(struct iusb_header *header,
 	header->header_checksum = iusb_checksum(header);
 }
 
+static void sleep_ms(unsigned milliseconds)
+{
+	struct timespec remaining = {
+		.tv_sec = (time_t)(milliseconds / 1000U),
+		.tv_nsec = (long)((milliseconds % 1000U) * 1000000UL),
+	};
+	while (!kvm_stopping && nanosleep(&remaining, &remaining) < 0 && errno == EINTR)
+		;
+}
+
 static int send_keyboard_locked(const uint8_t report[8])
 {
 	uint8_t packet[sizeof(struct iusb_hid_packet) + 8];
@@ -84,7 +97,7 @@ static int send_keyboard_locked(const uint8_t report[8])
 	hid->data_length = 8;
 	memcpy(hid->data, report, 8);
 	result = ioctl(input.fd, USB_KEYBD_DATA, packet);
-	if (result == QUEUE_FULL_WARNING) {
+	if (result == QUEUE_FULL_WARNING || result > 0) {
 		errno = EBUSY;
 		return -1;
 	}
@@ -93,14 +106,13 @@ static int send_keyboard_locked(const uint8_t report[8])
 
 static int send_keyboard_retry_locked(const uint8_t report[8])
 {
-	struct timespec pause = {.tv_sec = 0, .tv_nsec = 2000000L};
 	unsigned attempt;
-	for (attempt = 0; attempt < 20; ++attempt) {
+	for (attempt = 0; attempt < 25; ++attempt) {
 		if (send_keyboard_locked(report) == 0)
 			return 0;
-		if (errno != EBUSY)
+		if (errno != EBUSY && errno != EINTR)
 			return -1;
-		nanosleep(&pause, NULL);
+		sleep_ms(4);
 	}
 	errno = EBUSY;
 	return -1;
@@ -542,12 +554,16 @@ void input_paste_text(const uint8_t *text, size_t length, const uint8_t restore_
 {
 	uint8_t released[8] = {0};
 	uint8_t report[8] = {0};
-	struct timespec pace = {.tv_sec = 0, .tv_nsec = 8000000L};
 	size_t i;
 	if (!input.enabled)
 		return;
 	pthread_mutex_lock(&input.lock);
-	send_keyboard_retry_locked(released);
+	if (send_keyboard_retry_locked(released) < 0) {
+		kvm_log("paste aborted before start: %s", strerror(errno));
+		pthread_mutex_unlock(&input.lock);
+		return;
+	}
+	sleep_ms(PASTE_KEY_RELEASE_MS);
 	for (i = 0; i < length && !kvm_stopping; ++i) {
 		uint8_t modifier;
 		uint8_t usage;
@@ -559,10 +575,16 @@ void input_paste_text(const uint8_t *text, size_t length, const uint8_t restore_
 		memset(report, 0, sizeof(report));
 		report[0] = modifier;
 		report[2] = usage;
-		if (send_keyboard_retry_locked(report) < 0 ||
-		    send_keyboard_retry_locked(released) < 0)
+		if (send_keyboard_retry_locked(report) < 0) {
+			kvm_log("paste aborted at byte %zu/%zu on key-down: %s", i, length, strerror(errno));
 			break;
-		nanosleep(&pace, NULL);
+		}
+		sleep_ms(PASTE_KEY_HOLD_MS);
+		if (send_keyboard_retry_locked(released) < 0) {
+			kvm_log("paste aborted at byte %zu/%zu on key-up: %s", i, length, strerror(errno));
+			break;
+		}
+		sleep_ms(usage == 0x28 ? PASTE_KEY_RELEASE_MS + PASTE_ENTER_EXTRA_MS : PASTE_KEY_RELEASE_MS);
 	}
 	send_keyboard_retry_locked(restore_keyboard);
 	pthread_mutex_unlock(&input.lock);

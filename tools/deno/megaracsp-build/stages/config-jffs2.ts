@@ -42,6 +42,19 @@ export class ConfigJffs2Stage implements Stage<MegaracBuildContext, void> {
       await Deno.writeTextFile(usersPath, usersText);
       await Deno.chmod(usersPath, 0o600);
 
+      // Keep the AST2500 virtual USB hub enabled when cdserverapp/hdserverapp
+      // drops its last media session; otherwise power-save mode disconnects the
+      // shared vHub (taking down native-kvm HID keyboard/mouse too).
+      const vmediaConfPath = join(unpackDir, 'vmedia.conf');
+      const vmediaConf = await Deno.readTextFile(vmediaConfPath);
+      const patchedVmediaConf = vmediaConf.replace(/^power_consumption_enable=1$/m, 'power_consumption_enable=0');
+      if (!/^power_consumption_enable=0$/m.test(patchedVmediaConf)) {
+        throw new Error(`vmedia.conf missing power_consumption_enable entry in ${partition}`);
+      }
+      if (patchedVmediaConf !== vmediaConf) {
+        await Deno.writeTextFile(vmediaConfPath, patchedVmediaConf);
+      }
+
       for (const extra of extraFiles) {
         const dest = join(unpackDir, extra.target);
         await Deno.copyFile(extra.source, dest);
