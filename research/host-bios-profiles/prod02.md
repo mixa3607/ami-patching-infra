@@ -165,18 +165,38 @@ cd tools/deno && deno task lab:bios --profile prod02-megaracsp set --reboot --wa
 
 ---
 
-## 3. Host OS Runtime Tuning (No Undervolt, `systemd` Unit Disabled by Default)
+## 3. Host OS Runtime Tuning (`systemd` Unit Installed, Disabled by Default)
 
-Installed on `prod02`:
-- `/usr/local/sbin/imb760-tune.py`: sets `energy_performance_preference = performance` across all 76 CPUs (keeping `scaling_governor = powersave` and `C6`) and writes `MSR 0x620 = 0x1818` on both sockets (pins Mesh to its `606A6` hardware ceiling of `2.2 GHz`, `MSR 0x621 = 0x..16`). Does **not** touch `MSR 0x150` (no FIVR undervolt).
-- `/etc/systemd/system/imb760-tune.service`: installed, tested live (`systemctl start`), and left **`disabled`** until enabled manually after verifying a clean reboot:
+### 3.1 Per-Socket `606A6` FIVR Undervolt Characterization (`MSR 0x150`)
+
+Both `606A6` sockets have `OC_LOCK = 0` (`MSR 0x194 = 0x0`). Stock `1T 3.4 GHz` VID and isolated per-socket cliffs (testing all 38 cores in `3.4 GHz` C6-wakeup bursts + `38T INT` + `38T AVX-512` at Mesh `-40 mV`):
+
+| Rail | Stock `1T 3.4 GHz` VID | Highest Clean Step | Hard-Freeze Cliff | Deployed Daily Offset | Margin to Cliff |
+| --- | --- | ---: | ---: | ---: | ---: |
+| **Socket 0 Core** (`cpu 0..37`) | `1022.5–1039.9 mV` (avg `1036.6`, spread `17.5 mV`) | `-130 mV` | `-140 mV` | **`-100 mV`** (`-99.6 mV`) | **`+40 mV`** |
+| **Socket 1 Core** (`cpu 38..75`) | `1047.5–1092.4 mV` (avg `1077.8`, spread `44.9 mV`) | `-120 mV` | `-130 mV` | **`-90 mV`** (`-89.8 mV`) | **`+40 mV`** |
+| **Socket 0 & 1 Mesh** (`Domain 2`) | Fixed `2.2 GHz` (`MSR 0x620=0x1818`) | `-100 mV` (`STREAM 76`) | `< -100 mV` | **`-75 mV`** (`-75.2 mV`) | **`≥ +25 mV`** |
+
+### 3.2 Dual-Socket Load Comparison (`0 mV` Stock vs `-100 / -90 / -75 mV` Daily)
+
+| Workload (All 76 Physical Cores) | Stock (`0 mV`, Mesh `2.2 GHz`) | Daily UV (`-100 / -90 / -75 mV`) | Power Delta |
+| --- | --- | --- | ---: |
+| **76T INT (`3.0 GHz`)** | `235.8 / 251.7 W` (`487.5 W`, `0.970 / 1.012 V`) | **`190.2 / 208.0 W`** (`398.2 W`, `0.867 / 0.920 V`) | **`-89.3 W`** |
+| **76T AVX2 (`3.0 GHz`)** | `202.7 / 218.3 W` (`421.0 W`, `0.967 / 1.012 V`) | **`174.0 / 189.1 W`** (`363.1 W`, `0.867 / 0.917 V`) | **`-57.9 W`** |
+| **76T AVX-512 (`2.9 GHz`)** | `220.2 / 234.8 W` (`455.0 W`, `0.965 / 0.997 V`) | **`190.1 / 205.9 W`** (`396.0 W`, `0.865 / 0.907 V`) | **`-59.0 W`** |
+| **Validation** | — | 76C `3.4 GHz` C6 bursts + 76T INT/AVX2/AVX-512 + 20s `STREAM 76` + 20s `VM 32G --verify`; `0 MCE / 0 EDAC CE / 0 VR_HOT / 0 PROCHOT`, peak `43 / 50 °C` | 100% Clean |
+
+### 3.3 Installed Script & `systemd` Unit
+
+- `/usr/local/sbin/imb760-tune.py`: sets `energy_performance_preference = performance` across all 76 CPUs (keeping `scaling_governor = powersave` and `C6`), writes per-socket Core (`-100 mV` S0 / `-90 mV` S1) and Mesh (`-75 mV`) FIVR offsets via `MSR 0x150`, and pins Mesh via `MSR 0x620 = 0x1818` (`2.2 GHz` ceiling on `606A6`).
+- `/etc/systemd/system/imb760-tune.service`: tested live via `systemctl restart` and verified with `MSR 0x150 cmd 0x10` readback; left **`disabled`** until enabled manually after verifying a clean reboot:
 
 ```bash
 # Enable after verifying a clean reboot:
 sudo systemctl enable imb760-tune.service
 
 # Revert live without reboot:
-sudo /usr/local/sbin/imb760-tune.py 0x0818 balance_performance
+sudo /usr/local/sbin/imb760-tune.py 0 0 0 0x0818 balance_performance
 ```
 
 ---
@@ -184,4 +204,3 @@ sudo /usr/local/sbin/imb760-tune.py 0x0818 balance_performance
 ## 4. Operational Notes
 
 - **`0000:30:04.0` (MI50 Gen 4)**: Observed corrected PCIe Physical Layer Receiver Errors (`AER 0x00000001`) during boot after forcing `Gen 4`; monitor under sustained GPU load and back down `SocketIioConfig:0x50f=3` (`Gen 3`) if AER count climbs.
-- **FIVR undervolt**: Not applied. If desired later, probe `MSR 0x150` `OC_LOCK` on `606A6` first and step conservatively (`-40 → -60 mV`) under load.
