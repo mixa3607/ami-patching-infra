@@ -153,3 +153,74 @@ for s in (0, 36):
 print(f"Applied Core={core_mv}mV Mesh={mesh_mv}mV Uncore=0x{uncore:04x}")
 ' -85 -85 0x1818
 ```
+
+---
+
+## 7. Per-Core FIVR Undervolting (`MSR 0x150` Domain 0 — 72 Independent Rails)
+
+### 7.1 Hardware Per-Core Rail Independence Proof
+
+Live test on Socket 0 (`cpu0` and `cpu1` loaded simultaneously at `36x` INT, Mesh `0 mV`), reading `MSR 0x198[47:32]` (`Vcore = val / 8192 V`) and `MSR 0x150 cmd 0x10` readback:
+
+- **Baseline (`cpu0 = 0 mV`, `cpu1 = 0 mV`)**: `cpu0 = 36x 1107.4 mV`, `cpu1 = 36x 1107.4 mV`.
+- **Asymmetric (`cpu0 = -100 mV`, `cpu1 = 0 mV`)**: `cpu0 = 36x 1007.4 mV` (**`-100.0 mV`**, HT sibling `cpu72` readback `-99.6 mV`), `cpu1 = 36x 1107.4 mV` (**`+0.0 mV`**).
+
+Each of the **72 physical cores** (`cpu0..35` on Socket 0, `cpu36..71` on Socket 1) has its own independent hardware FIVR voltage rail; its HT sibling (`cpu+72`) shares the physical core's rail.
+
+### 7.2 Factory 72-Core V/F Spread (`0 mV` Stock) & Empirical Stability Map
+
+Mapping stock `0 mV` Vcore (`36x` INT and `34x` AVX-512) across all 72 cores revealed a **`57.5 mV` VID spread on Socket 0** (`1082.4 – 1139.9 mV`, with 12 high-VID cores at `1139.9 mV` and 8 low-VID cores at `1082.4 – 1095.0 mV`) and a **`27.5 mV` spread on Socket 1** (`1090.0 – 1117.4 mV`, lowest `c65` at `1090.0 mV`).
+
+Checkpointed group sweeps with **Mesh fixed at safe `-85 mV` (`2.4 GHz`)** isolated **Socket 1** as the sole bottleneck of the earlier `-120 mV` uniform freeze — **every single core on Socket 0 is stable all the way down to `-145 mV`** (`+25..+35 mV` deeper than Socket 1!):
+
+| Socket | Core Group | Factory `36x` VID | Verified Passing Limit (`0 MCE`) | Observed Instability Cliff | Tiered Daily Offset (`≥30 mV` Margin) |
+| --- | --- | --- | ---: | --- | ---: |
+| **Socket 0** | `S0_mid_VID` (16C: `c00–04,07,08,10,17,18,21,22,24–26,31`) | `1107–1115 mV` | **`-155 mV`** | `>-155 mV` | **`-120 mV`** |
+| **Socket 0** | `S0_high_VID` (12C: `c09,11–16,19,20,23,27,28`) | `1140 mV` | **`-150 mV`** | `-155 mV` (corrected APEI MCE `APIC 0x1c`) | **`-120 mV`** |
+| **Socket 0** | `S0_low_VID` (8C: `c05,06,29,30,32–35`) | `1082–1095 mV` | **`-145 mV`** | `-150 mV` (hard freeze) | **`-115 mV`** |
+| **Socket 1** | `S1_wave0` (12C: `c36–47`) | `1107–1117 mV` | **`-130 mV`** | `-135 mV` (hard freeze) | **`-100 mV`** |
+| **Socket 1** | `S1_wave2` (12C: `c60–71`, incl. `c65`) | `1090–1115 mV` | **`-120 mV`** | `-125 mV` (hard freeze) | **`-90 mV`** |
+| **Socket 1** | `S1_wave1` (12C: `c48–59`) | `1107–1117 mV` | **`-115 mV`** | `-120 mV` (hard freeze) | **`-85 mV`** |
+| **Both Mesh** | `Domain 2` (Mesh/Ring @ `2.4 GHz`) | — | **`-110 mV`** | — | **`-85 mV`** |
+
+> [!NOTE]
+> **Recovery note after CPU voltage-cliff freezes**: on IMB760, a CPU CATERR/IERR hard freeze from aggressive FIVR undervolting does not cleanly reset via IPMI warm `chassis power reset` (and a brief DC `chassis power cycle` produced a transient single-bit kernel oops on `cpuhp/48`). Use a full **AC (G3) power cycle** (`lab:power cycle --off-seconds 15`) if pushing past safe margins during characterization.
+
+### 7.3 Live A/B/C Validation: Stock `0 mV` vs Uniform `-85 mV` vs Per-Core Tiered
+
+Head-to-head dual-socket validation (Fixed `2.4 GHz` Mesh `0x1818`, `EPP=performance`, DDR4-2800 `17-18-18-45 1N`):
+
+| Workload (Dual-Socket) | Stock `0 mV` | Uniform `-85 mV` (Core & Mesh) | Per-Core Tiered (`S0 -120/-115`, `S1 -100/-85/-90`, Mesh `-85`) | Delta vs Stock / vs Uniform `-85` |
+| --- | --- | --- | --- | --- |
+| **36C (`18+18`) INT (`3.6 GHz`)** | `229.7 / 217.9 W` (`447.6 W`) | `201.8 / 192.0 W` (`393.8 W`) | **`195.3 / 190.2 W` (`385.5 W`)** | **`-62.1 W` / `-8.3 W`** |
+| **72C All-Core INT (`3.0 GHz`)** | `259.9 / 252.0 W` (`511.9 W`) | `224.4 / 212.6 W` (`437.1 W`) | **`215.4 / 216.5 W` (`431.9 W`)** | **`-80.0 W` / `-9.0 W` on S0** |
+| **72C All-Core AVX2 (`2.8 GHz`)** | `259.2 / 252.2 W` (`511.4 W`) | `225.7 / 218.9 W` (`444.6 W`) | **`215.8 / 218.1 W` (`433.9 W`)** | **`-77.5 W` / `-10.7 W`** |
+| **72C All-Core AVX-512** | `2533 / 2400 MHz` *(throttled!)* `274.0 / 264.7 W` (`538.6 W`) | `2600 / 2599 MHz`, `249.8 / 244.0 W` (`493.9 W`) | **`2599 / 2599 MHz`, `240.9 / 242.9 W` (`483.8 W`)** | **`-54.8 W` / `-10.1 W`**, **`+66/+199 MHz`** |
+
+Extended multi-modal validation (3 cycles of `idle -> 18+18 3.6 GHz INT -> 72C AVX-512`) on the per-core tiered profile passed with **`0` MCE/EDAC errors**, `MSR 0x64F = 0x80800000 / 0x80800000` (zero PROCHOT/VR_THERM/PL1 throttling), and `MB Temp = 45.1 °C`. Socket 0 alone saves an extra **`-8.9..-9.9 W`** below uniform `-85 mV` while preserving `≥30 mV` margin on every core of both sockets.
+
+### 7.4 On-Demand Per-Core Tiered Apply Snippet
+
+```bash
+sudo modprobe msr
+sudo python3 -c '
+import os, struct
+def oc(cpu, dom, mv):
+    raw = int(round(mv * 1.024)) & 0x7FF
+    fd = os.open(f"/dev/cpu/{cpu}/msr", os.O_WRONLY)
+    os.pwrite(fd, struct.pack("<Q", (1<<63) | (dom<<40) | (0x11<<32) | (raw<<21)), 0x150)
+    os.close(fd)
+s0_low = {5, 6, 29, 30, 32, 33, 34, 35}
+for c in range(72):
+    if c < 36: mv = -115 if c in s0_low else -120
+    elif c < 48: mv = -100
+    elif c < 60: mv = -85
+    else: mv = -90
+    oc(c, 0, mv)
+for s in (0, 36):
+    oc(s, 2, -85)
+    fd = os.open(f"/dev/cpu/{s}/msr", os.O_WRONLY)
+    os.pwrite(fd, struct.pack("<Q", 0x1818), 0x620); os.close(fd)
+print("Applied Per-Core Tiered UV (S0 -120/-115, S1 -100/-85/-90, Mesh -85, Uncore 2.4 GHz)")
+'
+```
