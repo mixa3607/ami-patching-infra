@@ -2,14 +2,28 @@ import { dirname, fromFileUrl, join, resolve } from '@std/path';
 import { parse as parseYaml } from '@std/yaml';
 import { z } from 'zod';
 
-export const powerPlugSchema = z.object({
-  configured: z.boolean(),
+const configuredPowerPlugSchema = z.object({
+  configured: z.literal(true),
   provider: z.literal('homeassistant'),
   api_url: z.string().url(),
   entity_id: z.string().regex(/^[a-z0-9_]+\.[a-z0-9_]+$/),
   power_sensor_entity_id: z.string().regex(/^[a-z0-9_]+\.[a-z0-9_]+$/).nullable().optional(),
   token: z.string().min(1),
 });
+
+const unconfiguredPowerPlugSchema = z.object({
+  configured: z.literal(false),
+  provider: z.string().nullable().optional(),
+  api_url: z.string().nullable().optional(),
+  entity_id: z.string().nullable().optional(),
+  power_sensor_entity_id: z.string().nullable().optional(),
+  token: z.string().nullable().optional(),
+});
+
+export const powerPlugSchema = z.discriminatedUnion('configured', [
+  configuredPowerPlugSchema,
+  unconfiguredPowerPlugSchema,
+]);
 
 export const ipmiSchema = z.object({
   interface: z.string().default('lanplus'),
@@ -68,7 +82,7 @@ export const labConfigSchema = z.object({
   }).optional(),
 });
 
-export type PowerPlugConfig = z.infer<typeof powerPlugSchema>;
+export type PowerPlugConfig = z.infer<typeof configuredPowerPlugSchema>;
 export type LabConfig = z.infer<typeof labConfigSchema>;
 
 export function repoRoot(): string {
