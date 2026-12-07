@@ -116,7 +116,10 @@ microcodes:
   files:
     - cpu606A4_plat87_ver0B000280_2020-08-17_PRD_5E6AE35E.bin
     - cpu606A5_plat87_ver0C0002F0_2021-03-08_PRD_F6B24822.bin
-    - cpu606A6_plat87_ver0D000421_2025-08-19_PRD_282B901A.bin
+    # Pin 606A6 BIOS microcode to 0x0D000280: newer revisions (0x0D0002B1, 0x0D000421)
+    # hang deterministically at POST 0x79 in AMI SMM RAS (PprVlsErrorLogListener) on
+    # IMB760 with 606A6 ES/QS CPUs. Linux intel-microcode can still load newer revisions at OS boot.
+    - cpu606A6_plat87_ver0D000280_2021-03-31_PRD_3F4FD9F3.bin
   containerPath:
     - { 'kind': 'region', 'subtype': 'bios' }
     - { 'kind': 'volume', 'fsGuid': '39DAA42C-87CA-4632-8AF3-1EB3D2A2D855' }
