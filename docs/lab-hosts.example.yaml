@@ -62,3 +62,19 @@ recovery:
     power_sensor_entity_id: sensor.smartplug1_power
     token: change-me        # Home Assistant long-lived access token
     tool: deno task lab:power
+  spi_flasher:
+    configured: false
+    provider: ssh-imb760-spi
+    ip: 192.0.2.30
+    ssh:
+      port: 22
+      auth: key             # key | password
+      user: armbian
+      options: []
+    command: imb760-spi
+    chip: W25Q256JV_Q
+    divisor: 6              # 60 MHz / 6 = 10 MHz
+    power_off_wait_sec: 8   # wait after 0 W for 3.3V_SB capacitor discharge
+    uart_device: /dev/ttyIMB760_COM1
+    uart_baud: 115200
+    tool: deno task lab:spi

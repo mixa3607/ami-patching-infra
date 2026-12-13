@@ -18,7 +18,7 @@ const haStateSchema = z.object({
 
 type HaState = z.infer<typeof haStateSchema>;
 
-interface PlugStatus {
+export interface PlugStatus {
   entity_id: string;
   state: string;
   last_changed: string | null;
@@ -81,7 +81,7 @@ async function readState(plug: PowerPlugConfig, entityId: string): Promise<HaSta
   return haStateSchema.parse(json);
 }
 
-async function readPlugStatus(plug: PowerPlugConfig): Promise<PlugStatus> {
+export async function readPlugStatus(plug: PowerPlugConfig): Promise<PlugStatus> {
   const sw = await readState(plug, plug.entity_id);
   let powerWatts: number | null = null;
   if (plug.power_sensor_entity_id) {
@@ -99,7 +99,7 @@ async function readPlugStatus(plug: PowerPlugConfig): Promise<PlugStatus> {
   };
 }
 
-async function setSwitchState(plug: PowerPlugConfig, target: 'on' | 'off'): Promise<PlugStatus> {
+export async function setSwitchState(plug: PowerPlugConfig, target: 'on' | 'off'): Promise<PlugStatus> {
   const domain = plug.entity_id.split('.')[0];
   const service = target === 'on' ? 'turn_on' : 'turn_off';
   await haFetchJson(plug, 'POST', `/api/services/${encodeURIComponent(domain)}/${service}`, {

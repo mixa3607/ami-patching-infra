@@ -14,6 +14,8 @@ Components:
   - `deno task lab:timings` — live Ice Lake-SP IMC memory timing reader.
   - `deno task lab:bios` — IFR lookup, `BiosStateLabBridge` request/state/result inspection, and rollback/reset control.
   - `deno task lab:bios-flash` — zero-touch AMI BIOS flashing via Virtual Media FAT32 image + `AfuEfix64.efi`.
+  - `deno task lab:spi` — external hardware SPI BIOS flashing over OrangePi + FT2232HL + relay rig with AC-OFF
+    interlock.
 
 ## Verification
 

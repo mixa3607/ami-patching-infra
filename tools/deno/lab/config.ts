@@ -25,6 +25,46 @@ export const powerPlugSchema = z.discriminatedUnion('configured', [
   unconfiguredPowerPlugSchema,
 ]);
 
+export const sshSchema = z.object({
+  port: z.number().int().default(22),
+  auth: z.string().optional(),
+  user: z.string().min(1),
+  pass: z.string().optional(),
+  sudo: z.string().optional(),
+  options: z.array(z.string()).default([]),
+});
+
+const configuredSpiFlasherSchema = z.object({
+  configured: z.literal(true),
+  provider: z.literal('ssh-imb760-spi'),
+  ip: z.string().min(1),
+  ssh: sshSchema,
+  command: z.string().min(1).default('imb760-spi'),
+  chip: z.string().min(1).default('W25Q256JV_Q'),
+  divisor: z.number().int().min(2).max(256).default(6),
+  power_off_wait_sec: z.number().min(0).max(120).default(8),
+  uart_device: z.string().min(1).nullable().optional(),
+  uart_baud: z.number().int().positive().default(115200),
+});
+
+const unconfiguredSpiFlasherSchema = z.object({
+  configured: z.literal(false),
+  provider: z.string().nullable().optional(),
+  ip: z.string().nullable().optional(),
+  ssh: sshSchema.optional(),
+  command: z.string().nullable().optional(),
+  chip: z.string().nullable().optional(),
+  divisor: z.number().int().nullable().optional(),
+  power_off_wait_sec: z.number().nullable().optional(),
+  uart_device: z.string().nullable().optional(),
+  uart_baud: z.number().int().nullable().optional(),
+});
+
+export const spiFlasherSchema = z.discriminatedUnion('configured', [
+  configuredSpiFlasherSchema,
+  unconfiguredSpiFlasherSchema,
+]);
+
 export const ipmiSchema = z.object({
   interface: z.string().default('lanplus'),
   lan_channel: z.number().int().optional(),
@@ -36,15 +76,6 @@ export const httpAuthSchema = z.object({
   url: z.string().url(),
   user: z.string().min(1),
   pass: z.string().min(1),
-});
-
-export const sshSchema = z.object({
-  port: z.number().int().default(22),
-  auth: z.string().optional(),
-  user: z.string().min(1),
-  pass: z.string().optional(),
-  sudo: z.string().optional(),
-  options: z.array(z.string()).default([]),
 });
 
 export const labConfigSchema = z.object({
@@ -79,10 +110,21 @@ export const labConfigSchema = z.object({
   }).optional(),
   recovery: z.object({
     power_plug: powerPlugSchema.optional(),
+    spi_flasher: spiFlasherSchema.optional(),
   }).optional(),
 });
 
-export type PowerPlugConfig = z.infer<typeof configuredPowerPlugSchema>;
+export interface PowerPlugConfig {
+  configured: true;
+  provider: 'homeassistant';
+  api_url: string;
+  entity_id: string;
+  power_sensor_entity_id?: string | null;
+  token: string;
+}
+
+export type SpiFlasherConfig = z.infer<typeof configuredSpiFlasherSchema>;
+export type SshConfig = z.infer<typeof sshSchema>;
 export type LabConfig = z.infer<typeof labConfigSchema>;
 
 export function repoRoot(): string {
@@ -127,40 +169,28 @@ export interface CommandResult {
   stderr: Uint8Array;
 }
 
-export async function runHostShell(
-  cfg: LabConfig,
+export async function runSshShell(
+  ip: string,
+  ssh: SshConfig,
   shellScript: string,
-  opts: { local?: boolean; stdin?: Uint8Array; timeoutSec?: number } = {},
+  opts: { stdin?: Uint8Array; timeoutSec?: number } = {},
 ): Promise<CommandResult> {
   const timeoutSec = opts.timeoutSec ?? 15;
-  let cmd: string;
-  let args: string[];
+  const args = [
+    '-o',
+    'BatchMode=yes',
+    '-o',
+    `ConnectTimeout=${timeoutSec}`,
+    '-o',
+    'StrictHostKeyChecking=accept-new',
+    '-p',
+    String(ssh.port),
+    ...ssh.options,
+    `${ssh.user}@${ip}`,
+    shellScript,
+  ];
 
-  if (opts.local) {
-    cmd = 'sh';
-    args = ['-c', shellScript];
-  } else {
-    if (!cfg.host) {
-      throw new Error('Lab config is missing host section');
-    }
-    const ssh = cfg.host.ssh;
-    cmd = 'ssh';
-    args = [
-      '-o',
-      'BatchMode=yes',
-      '-o',
-      `ConnectTimeout=${timeoutSec}`,
-      '-o',
-      'StrictHostKeyChecking=accept-new',
-      '-p',
-      String(ssh.port),
-      ...ssh.options,
-      `${ssh.user}@${cfg.host.ip}`,
-      shellScript,
-    ];
-  }
-
-  const command = new Deno.Command(cmd, {
+  const command = new Deno.Command('ssh', {
     args,
     stdin: opts.stdin ? 'piped' : 'null',
     stdout: 'piped',
@@ -179,6 +209,37 @@ export async function runHostShell(
     stdout: output.stdout,
     stderr: output.stderr,
   };
+}
+
+export async function runHostShell(
+  cfg: LabConfig,
+  shellScript: string,
+  opts: { local?: boolean; stdin?: Uint8Array; timeoutSec?: number } = {},
+): Promise<CommandResult> {
+  if (opts.local) {
+    const command = new Deno.Command('sh', {
+      args: ['-c', shellScript],
+      stdin: opts.stdin ? 'piped' : 'null',
+      stdout: 'piped',
+      stderr: 'piped',
+    });
+    const child = command.spawn();
+    if (opts.stdin) {
+      const writer = child.stdin.getWriter();
+      await writer.write(opts.stdin);
+      await writer.close();
+    }
+    const output = await child.output();
+    return {
+      code: output.code,
+      stdout: output.stdout,
+      stderr: output.stderr,
+    };
+  }
+  if (!cfg.host) {
+    throw new Error('Lab config is missing host section');
+  }
+  return await runSshShell(cfg.host.ip, cfg.host.ssh, shellScript, opts);
 }
 
 export async function runHostShellOrThrow(
