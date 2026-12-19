@@ -150,3 +150,25 @@ early PEI state over `COM1` via a standalone IA32 PEIM (`NoUcodeDumpPei`):
      `Intel PT`), `ECX = 0x40417F4E` (`TME`, `LA57`, `SGX_LC`), `EDX = 0xBC040012` (includes
      undocumented ES1 `EDX[1] = 1`).
 
+---
+
+## 5. BCLK / SMBus / `PID_ICC`, Hardware `TME` / `MK-TME`, `SGX`, `Intel PT` & `MSR 0x64B` Audit
+
+1. **BCLK / SMBus / PCH `PID_ICC` (`0xDC`) Confirmation:**
+   - Full `i2c-0` scan including all 8 channels (`0x01..0x80`) of the `0x70` (`PCA9548`) I2C mux confirmed **zero external clock generator** on IMB760 (only `0x22` GPIO expander on mux ch0, `0x28`/`0x2f` `nct7802`, `0x44` RTC/BMC notify, `0x48` sensor).
+   - `PID_ICC` (`0xFDDC0000`) exposes only 8 host-readable `CLKREQ` / clock buffer registers (`+0x100, +0x104, +0x1000, +0x1004, +0x1008, +0x1024, +0x1028, +0x1038`); all PLL/divider registers remain hardware-locked by `CSE_INTEL_SAI`. Note: blindly scanning unmapped P2SB ports `0x80..0xFF` via `/dev/mem` hangs the C621A sideband fabric (recoverable via IPMI DC cycle).
+   - Setting `PchSetup:0x3f6 = 255` (`Pcie Pll SSC = Disable`) reaches the absolute software BCLK ceiling (`100.000 MHz`, `tsc: Detected 2200.000 MHz`).
+2. **Hardware `TME` + `MK-TME` (63 KeyIDs) Activated Live on `QSTM` (`606A0` R0 ES1):**
+   - Setting `SocketProcessorCoreConfig:0x2a = 1` (`TME`) and `0x2c = 1` (`TME-MT`) alongside `Limit CPU PA to 46 bits = Disable` booted cleanly on the first try with `DDR4-3000 + UPI 11.2 GT/s + 0xC80 + C6`:
+     - `dmesg`: `x86/tme: enabled by BIOS`, `x86/mktme: enabled by BIOS`, **`x86/mktme: 63 KeyIDs available`**.
+     - `MSR 0x981 (TME_CAPABILITY) = 0x000003f600000001` (`AES-XTS-128`, 6 KeyID bits), `MSR 0x982 (TME_ACTIVATE) = 0x000100060000000b` on both sockets.
+     - **Measured AES-XTS-128 inline memory cost (1-channel `DDR4-3000` + `UPI 11.2 GT/s`, `0` ECC errors):**
+       - Local S0: `111.09 ns → 125.95 ns` (`+14.86 ns`), 6T read `14.17 GB/s → 10.16 GB/s` (`-28.3%`).
+       - Remote S1 via UPI: `192.46 ns → 209.72 ns` (`+17.26 ns`), 6T read `9.02 GB/s → 7.59 GB/s` (`-15.9%`).
+   - **Intel SGX (`0x97 = 1, 0x46 = 1`):** Remained disabled by BIOS (`MSR 0x3A = 0x100005`, `PRMRR = 0`) because Socket 1 is currently memoryless (`Initmem setup node 1 as memoryless`; 2P SGX requires populated DIMMs on both sockets).
+3. **`Intel PT`, `MSR 0x64B` (`cTDP`), & `MSR 0x150` OC Mailbox Audit:**
+   - **Intel PT (`perf record -e intel_pt//u`)** captures live hardware branch traces out of the box on `QSTM`, and NorthPeak `0-gth` (`00:02.4` / `80:02.4`) is bound under `intel_th_pci` (`intel_th_msu`/`intel_th_sth` sub-modules are simply not shipped in the default Ubuntu kernel package).
+   - **Unlocked `MSR 0x64B` (`cTDP Control`)** accepts writes `0 / 1 / 2` cleanly in Linux, while `0x649`/`0x64A` represent lower base bins (`21x` / `19x` vs. `22x` nominal) and leave `MSR 0x1AD` (`0x1b1b1b1b1b1b1c1e`) unchanged.
+   - **`MSR 0x150` read audit:** `GET_AVX_OFFSET (0x1A) = 0x00000000` (zero stock AVX negative offset), `GET_MIN_MAX_RATIO (0x1C) = 0x00031e1e`, `GET_SVID_CFG (0x12) = 0`, `GET_FIVR_CFG (0x14) = 0`, `GET_ICCMAX (0x16)` and `GET_VR_TOPOLOGY (0x04)` return `st = 0x1f` (unsupported).
+
+
