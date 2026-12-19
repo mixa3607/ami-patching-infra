@@ -107,6 +107,20 @@
       "default": true,
       "manufacturingDefault": true,
       "comment": "Memory Configuration[260670] => Halt on mem Training Error[261706] => Disable[261882]"
+    },
+    {
+      "apply": true,
+      "offset": 279933,
+      "default": true,
+      "manufacturingDefault": true,
+      "comment": "Processor Configuration => Limit CPU PA to 46 bits[279916] => Disable[279933]"
+    },
+    {
+      "apply": true,
+      "offset": 279940,
+      "default": false,
+      "manufacturingDefault": false,
+      "comment": "Processor Configuration => Limit CPU PA to 46 bits[279916] => Enable[279940]"
     }
   ]
 }

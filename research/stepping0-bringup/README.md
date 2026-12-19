@@ -115,20 +115,38 @@ The PEIM initializes `COM1` (`0x3F8`, `115200 8N1`), dumps `CPUID(1)`, `MSR 0x8B
 
 ---
 
-## 4. Clean Patch Artifacts
+## 4. Building a Stepping 0 BIOS Image
 
-All clean-build experimental files live strictly in this directory:
-- [`profile-s0.yaml`](profile-s0.yaml) — `ami:build` profile adding `cpu606A0_plat97_ver0000001F_2019-07-22_PRD_776B0020.bin` (replacing `606A4` to fit the 1 MiB microcode container).
-- [`patches/BiosDefaults-s0.json`](patches/BiosDefaults-s0.json) — NVAR default patch setting `12D9-SocketProcessorCoreConfig-00F9-00002C9B` (`Limit CPU PA to 46 bits`) to `0` (`Disable`).
-- [`patches/SetupData-s0.json`](patches/SetupData-s0.json) — AMI `SetupData` patch setting `OneOf-12D9` failsafe/optimal defaults to `0`.
-- [`build-s0-clean.ts`](build-s0-clean.ts) — builds and verifies `s0-clean.rom` on top of `s0-mc0.rom` (retaining stock `BiosStateRollbackPei` and `BiosStateLabBridge`, zero binary code patches).
+`Limit CPU PA to 46 bits = Disable` (`SocketProcessorCoreConfig:0xF9 = 0`) has been
+promoted into the standard `firmware/ami-bios/patches/` defaults (`AF516361-BiosDefaults`,
+`9221315B-BiosDefaults`, `SetupData`, and `SocketSetup_setup.sct.patch.json`), so
+standard builds keep the production microcode set (`606A4` + `606A5` + `606A6`)
+while automatically using native 52-bit physical addressing.
+
+To build a standalone Stepping 0 (`606A0`) BIOS image in one command (swapping
+`606A4` -> `606A0` rev `0x1F` inside the 1 MiB microcode volume while inheriting
+all `firmware/ami-bios/` patches, `BiosStateRollbackPei`, and `BiosStateLabBridge`):
+
+```bash
+cd new/tools/deno
+deno task ami:build \
+  --profile ../../research/stepping0-bringup/profile-s0.yaml \
+  --stages export-bin \
+  --version s0
+```
+
+Supporting artifacts preserved in this directory:
+- [`profile-s0.yaml`](profile-s0.yaml) — standalone `ami:build` profile with `cpu606A0_plat97_ver0000001F_2019-07-22_PRD_776B0020.bin`.
+- [`diag-pei/`](diag-pei/Stepping0DiagPei.c) & [`inject-diag-pei.ts`](inject-diag-pei.ts) — reusable `COM1` pre-memory PEI diagnostic hook (`MrcPlatformHooksPpi` tracer + B2P helper).
+- [`patches/BiosDefaults-s0.json`](patches/BiosDefaults-s0.json), [`patches/SetupData-s0.json`](patches/SetupData-s0.json), [`build-s0-clean.ts`](build-s0-clean.ts) — archived standalone patch scripts used before `Limit CPU PA to 46 bits = Disable` was promoted into `firmware/ami-bios/patches/`.
 
 ---
 
 ## 5. Hardware Notes & Open Items
 
 - **Shared BMC NC-SI LAN quirk after AC restore:** IMB760 has no dedicated BMC LAN port; BMC shares an Intel NIC via NC-SI. When AC power is restored via the smart plug and the board immediately auto-powers on the host in early PEI while the AST2500 is still booting Linux, both BMC and host network links can stall until the host is power-cycled via the front-panel button (without cutting AC, so BMC stays up).
+- **4-microcode layout note:** All four microcodes (`606A0` + `606A4` + `606A5` + `606A6`) total `1,100,800` B (~52 KiB over the 1 MiB `39DAA42C` container). Keeping Stepping 0 on a dedicated `profile-s0.yaml` avoids putting ES1 microcode in production builds; if all four are ever needed simultaneously, `ami-bios.bin` has 6.49 MiB of free space at `0x01440B68` and 2.11 MiB at `0x01DDD2B8` plus 17 free FIT slots (analogous to the `old/EDK2/microcodes_hole-*.json` approach).
 - **Next hardware validation:**
   1. ~~Confirm `s0-clean` (no C hook, erased NVRAM) boots cleanly into Ubuntu Linux.~~ **Done!** Verified clean cold boot from erased NVRAM into Ubuntu 6.8 with both host SSH and BMC LAN online.
-  2. Install the second Stepping 0 (`606A0`) CPU in `CPU1` and verify 2P dual-socket UPI + full multi-DIMM boot.
-  3. Decide whether to promote `Limit CPU PA to 46 bits = Disable` (and optionally `606A0` microcode) into `firmware/ami-bios/`.
+  2. ~~Promote `Limit CPU PA to 46 bits = Disable` into `firmware/ami-bios/patches/` and verify both standard and `profile-s0.yaml` builds.~~ **Done!**
+  3. Install the second Stepping 0 (`606A0`) CPU in `CPU1` and verify 2P dual-socket UPI + full multi-DIMM boot.

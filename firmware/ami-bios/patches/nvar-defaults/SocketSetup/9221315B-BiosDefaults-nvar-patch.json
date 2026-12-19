@@ -16,6 +16,11 @@
       "id": "118A-SocketMemoryConfig-024D-000028FC",
       "value": "0",
       "comment": "SPD CRC Check: Auto => Disable"
+    },
+    {
+      "id": "12D9-SocketProcessorCoreConfig-00F9-00002C9B",
+      "value": "0",
+      "comment": "Limit CPU PA to 46 bits: Enable => Disable (native 52-bit PA; also required for ICX-SP Stepping 0 606A0 warm reset)"
     }
   ]
 }
