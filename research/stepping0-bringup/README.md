@@ -136,6 +136,8 @@ deno task ami:build \
 ```
 
 Supporting artifacts preserved in this directory:
+- [`qstm-silicon-unlocks.md`](qstm-silicon-unlocks.md) — full `QSTM` (`606A0` R0 ES1) silicon audit, `CAPID0..5` decode, DDR4-3000 & UPI 11.2 GT/s fuse-bypass patches, `IA32_DEBUG_INTERFACE` / NorthPeak Trace Hub unlock, and FIVR undervolt sweep.
+- [`build-qstm-unlock.ts`](build-qstm-unlock.ts) & [`qstm-probe-pei/`](qstm-probe-pei/QstmProbePei.c) — research unlock ROM builder (2-byte `UncoreInitPeim` DDR4/UPI `CAPID` bypass + PEI `0xC80` debug unlock & `COM1` probe).
 - [`profile-s0.yaml`](profile-s0.yaml) — standalone `ami:build` profile with `cpu606A0_plat97_ver0000001F_2019-07-22_PRD_776B0020.bin`.
 - [`diag-pei/`](diag-pei/Stepping0DiagPei.c) & [`inject-diag-pei.ts`](inject-diag-pei.ts) — reusable `COM1` pre-memory PEI diagnostic hook (`MrcPlatformHooksPpi` tracer + B2P helper).
 - [`patches/BiosDefaults-s0.json`](patches/BiosDefaults-s0.json), [`patches/SetupData-s0.json`](patches/SetupData-s0.json), [`build-s0-clean.ts`](build-s0-clean.ts) — archived standalone patch scripts used before `Limit CPU PA to 46 bits = Disable` was promoted into `firmware/ami-bios/patches/`.
@@ -149,4 +151,4 @@ Supporting artifacts preserved in this directory:
 - **Next hardware validation:**
   1. ~~Confirm `s0-clean` (no C hook, erased NVRAM) boots cleanly into Ubuntu Linux.~~ **Done!** Verified clean cold boot from erased NVRAM into Ubuntu 6.8 with both host SSH and BMC LAN online.
   2. ~~Promote `Limit CPU PA to 46 bits = Disable` into `firmware/ami-bios/patches/` and verify both standard and `profile-s0.yaml` builds.~~ **Done!**
-  3. Install the second Stepping 0 (`606A0`) CPU in `CPU1` and verify 2P dual-socket UPI + full multi-DIMM boot.
+  3. ~~Install the second Stepping 0 (`606A0`) CPU in `CPU1` and verify 2P dual-socket UPI + full multi-DIMM boot.~~ **Done!** Cold-booted cleanly on the first attempt with both sockets online (`2× 6C/12T = 24 threads`, 2 NUMA nodes, `18 MiB` L3, `microcode 0x1f` across all 24 threads, `152 W`, both host SSH and BMC LAN up).
