@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "type": "AMI-SetupData-Patch",
+  "questions": [
+    {
+      "id": "OneOf-12D9",
+      "comment": "Limit CPU PA to 46 bits: Enable => Disable (required for ICX-SP Stepping 0 606A0 warm reset)",
+      "accessLevel": 9,
+      "failsafe": 0,
+      "optimal": 0
+    }
+  ]
+}

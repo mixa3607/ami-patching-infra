@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "type": "BiosDefaults-Store-Patch",
+  "varPatches": [
+    {
+      "id": "12D9-SocketProcessorCoreConfig-00F9-00002C9B",
+      "value": "0",
+      "comment": "Limit CPU PA to 46 bits: Enable => Disable (required for ICX-SP Stepping 0 606A0 warm reset)"
+    }
+  ]
+}
