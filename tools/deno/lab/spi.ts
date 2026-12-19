@@ -95,11 +95,6 @@ async function ensureBoardUnpowered(cfg: LabConfig, flasher: SpiFlasherConfig, s
     if (status.state !== 'off') {
       throw new Error(`Smart plug ${plug.entity_id} failed to turn off (state=${status.state})`);
     }
-    if (status.power_watts !== null && status.power_watts > MAX_SAFE_OFF_WATTS) {
-      throw new Error(
-        `Refusing to close SPI relays: ${plug.entity_id} still reports ${status.power_watts} W (> ${MAX_SAFE_OFF_WATTS} W)`,
-      );
-    }
     if (flasher.power_off_wait_sec > 0) {
       console.error(`[lab:spi] Waiting ${flasher.power_off_wait_sec}s for 3.3V_SB capacitor discharge...`);
       await new Promise((r) => setTimeout(r, Math.round(flasher.power_off_wait_sec * 1000)));
