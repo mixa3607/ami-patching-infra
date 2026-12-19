@@ -181,8 +181,8 @@ bootstrap script live in [`research/spi-rig/`](../spi-rig/README.md).
 1. **Hard AC-OFF interlock (`deno task lab:spi`)**:
    - Intel ME/SPS runs on standby power (`S5`) and actively masters the BIOS
      SPI bus even when the host is powered OFF.
-   - `lab:spi` enforces `power_plug -> off`, `≤ 1 W` telemetry, an `8 s`
-     `3.3V_SB` discharge wait, and BMC ping-offline check before closing any
+   - `lab:spi` enforces `power_plug -> off`, `≤ 1 W` telemetry, a `15 s`
+     `3.3V_SB` discharge wait (BMC stays alive ~13 s on PSU bulk caps), and BMC ping-offline check before closing any
      relay, and always reopens all relays in `finally` / shell `trap`.
 2. **Zero-desolder galvanic isolation via 8-ch Active-LOW `NO` relay board**:
    - Removing the `JD-VCC ↔ VCC` jumper powers the 5 V relay coils from `JD-VCC`

@@ -42,7 +42,7 @@ const configuredSpiFlasherSchema = z.object({
   command: z.string().min(1).default('imb760-spi'),
   chip: z.string().min(1).default('W25Q256JV_Q'),
   divisor: z.number().int().min(2).max(256).default(6),
-  power_off_wait_sec: z.number().min(0).max(120).default(8),
+  power_off_wait_sec: z.number().min(0).max(120).default(15),
   uart_device: z.string().min(1).nullable().optional(),
   uart_baud: z.number().int().positive().default(115200),
   uart_log: z.string().min(1).default('/var/log/imb760-com1.log'),

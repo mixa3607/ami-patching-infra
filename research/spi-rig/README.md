@@ -138,7 +138,7 @@ Reboot the Orange Pi Zero 3 when prompted so the `overlays=uart5` device-tree ov
        command: imb760-spi
        chip: W25Q256JV_Q
        divisor: 6
-       power_off_wait_sec: 8
+       power_off_wait_sec: 15
        uart_device: /dev/ttyIMB760_COM1
        uart_baud: 115200
        uart_log: /var/log/imb760-com1.log
