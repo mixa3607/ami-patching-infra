@@ -118,3 +118,35 @@ Measured across dual `QSTM` CPUs (`CPU0` + `CPU1`, 6C/12T each = 12C/24T total, 
 Because `MSR 0x150` Domain 0 is independently programmable per core (and per socket),
 production/daily undervolting on this 2P `QSTM` pair should use **`-120 mV`** uniformly
 (or per-socket asymmetric offsets such as S0 `-160 mV` / S1 `-120 mV`).
+
+---
+
+## 4. Raw Silicon ROM Microcode (`uCode 0x00`) Experiment
+
+To test whether `uCode 0x1F` (2019-07-22) enforces any hidden software locks or disables
+pre-production features on `QSTM`, we invalidated the `606A0` FIT microcode blob and dumped
+early PEI state over `COM1` via a standalone IA32 PEIM (`NoUcodeDumpPei`):
+
+1. **FIT hardware microcode loader quirk:** Patching only the outer 48-byte Intel microcode
+   header signature (`+0x0C`: `0x000606A0 → 0x000606AF`, with checksum adjusted) still loaded
+   `uCode 0x1F` cleanly — the Ice Lake-SP hardware FIT loader matches the **inner signed header
+   at `+0x54`** (`0x1B000E4`). Invalidating **both** `+0x0C` and `+0x54` forced true raw ROM
+   silicon (`MSR 0x8B = 0x0000000000000000`).
+2. **2P KTI failure without microcode (`FTL=D8:02`):** On true `uCode 0x00`, Socket 0 (SBSP)
+   executes SEC and Early PEI normally, but KTI `sub_FFD04F2E` (`0xA3:01`) times out after 5 s
+   waiting for Socket 1 (PBSP) `BootGo` check-in (`CSR 0x13220040 & 0xFF00 == 0x0200`) and
+   halts with **`FTL=D8:02`**.
+3. **Raw `uCode 0x00` vs. `uCode 0x1F` telemetry diff (Socket 0 in PEI):**
+   - **Identical (hard-wired in silicon fuses, NOT added by `uCode 0x1F`):**
+     - `MSR 0xCE = 0x8008082FFB811600`, `MSR 0x194 = 0` (`OC_BINS = 0`),
+     - `MSR 0x1AD = 0x1B1B1B1B1B1B1C1E` (`30x/28x/27x`), `MSR 0x1AE = 0x100E0C0A08060402`,
+     - `MSR 0x10A = 0x0B` (`IA32_ARCH_CAPABILITIES`), `MSR 0xC80 = 0x80000000` (unlocked in PEI).
+   - **Different (requires `uCode 0x1F` PCode payload):**
+     - `PCU_MISC_CONFIG` (B2P `CMD 5`) reads `0x00000000` (vs. `0x00000002` with `0x1F`),
+     - `MSR 0x150` OC Mailbox (`cmd 0x01`/`0x11`) and `MSR 0x621` (`UNCORE_RATIO_LIMIT_STATUS`)
+       all return `0x0000000000000000` on `uCode 0x00`, showing that full PCU PCode + 2P UPI
+       bring-up depend on the `0x1F` microcode update.
+   - **Raw `CPUID(7, 0)` on `QSTM` (`uCode 0x00`):** `EBX = 0xF3BFBFFF` (`SGX`, `HLE`, `RTM`,
+     `Intel PT`), `ECX = 0x40417F4E` (`TME`, `LA57`, `SGX_LC`), `EDX = 0xBC040012` (includes
+     undocumented ES1 `EDX[1] = 1`).
+
