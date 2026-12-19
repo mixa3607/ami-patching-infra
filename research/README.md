@@ -17,3 +17,4 @@ here.
 - [`memory-oc-recovery/`](memory-oc-recovery/README.md) — archived PEI/DXE auto-rollback prototype and notes on AMI NVAR store / `StdDefaults` precedence (promoted into `firmware/ami-bios/components/bios-state-rollback/` and `bios-state-lab-bridge/`).
 - [`native-kvm-vmedia/`](native-kvm-vmedia/README.md) — archived early Virtual Media HTTP API prototype for `native-kvm` (superseded by native iUSB Virtual Media in `firmware/megaracsp-bmc/native-kvm/server/vmedia*.c`).
 - [`memtimings/`](memtimings/README.md) — archived Ice Lake-SP IMC timing reader prototypes (`read_timings.py`, `MemTimingsApp`, `MemTimingDxe`; promoted into `tools/deno/lab/timings.ts`).
+- [`spi-rig/`](spi-rig/README.md) — verified zero-desolder Orange Pi Zero 3 + `CJMCU-2232HL` + 8-ch NO relay + dedicated 3.3 V buck + native `UART5` `COM1` rig reference and Armbian bootstrap script (`bootstrap-orangepi.sh`).

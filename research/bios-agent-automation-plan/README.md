@@ -18,7 +18,7 @@ hardware-in-the-loop bringup of Ice Lake-SP Stepping 0 (`0x606A0` A0 ES1) CPUs.
 | **UEFI-Only Reset Defaults** | Patched in ROM pipeline, rollback unpromoted | `firmware/ami-bios/patches/` sets `Boot option filter = UEFI only` (`Setup[0xEF]=0x02`), `Halt on mem Training Error = Disable` (`SocketMemoryConfig[0xC8]=0x00`), `FRB-2 Timer Policy = Power Cycle` (`ServerSetup[0x19]=0x03`), `Memory Boot Health Check = Auto`. `BiosStateRollback{Pei,Dxe}` prototype exists in `research/memory-oc-recovery/` but is not yet promoted. |
 | **Live IMC Hardware Timings** | Root cause solved & live-verified | Previous `research/memtimings/read_timings.py` failed because it targeted Cascade Lake PCI config `ff:1e.1`. On Ice Lake-SP (`10nm`), IMC registers live in **64-bit MMIO** (`PCI 8086:3451` `7e:00.1`/`fe:00.1`), `/sys/kernel/security/lockdown` is `[none]`, and live timing registers were verified directly via `/dev/mem`. |
 | **Live BIOS Flashing (Host OS)** | Manual today, automatable via Virtual Media | `BIOS_CNTL=0xAA` blocks Linux `flashrom`; `Boot0002* Built-in EFI Shell` + `AfuEfix64.efi` work, and native Virtual Media enables zero-touch UEFI flashing when current BIOS boots. |
-| **Dead-BIOS / Stepping-0 Flashing** | Requires external hardware rig | AST2500 BMC has no SPI wires to the host `W25Q256` BIOS flash (proven in `research/bios-flash-from-bmc/`). Requires external OrangePi + SPI MUX + UART hardware rig. |
+| **Dead-BIOS / Stepping-0 Flashing** | **Live-verified** | AST2500 BMC has no SPI wires to host `W25Q256JVFQ` (`research/bios-flash-from-bmc/`). Built and verified external **Orange Pi Zero 3 + `CJMCU-2232HL` + 8-ch NO relay board + dedicated 3.3 V buck + SOIC-16 clip + native `UART5`/`MAX3232` `COM1` logger** (`deno task lab:spi`, see [`research/spi-rig/`](../spi-rig/README.md)). |
 
 ---
 
@@ -143,61 +143,69 @@ Why adding microcode alone still hangs on Stepping 0:
 
 ---
 
-## 3. Hardware Automation Rig Design (OrangePi + SPI MUX + UART)
+## 3. Hardware Automation Rig (Verified on Live IMB760)
 
-Because the AST2500 BMC cannot reach the host BIOS `W25Q256JVFQ` SPI chip, an
-autonomous dead-BIOS unbrick and Stepping-0 iteration loop requires a small
-external hardware controller sitting beside the board on the same LAN.
+Because the AST2500 BMC cannot reach the host BIOS `W25Q256JVFQ` SPI chip, we
+built and live-verified a zero-desolder external controller on the lab LAN —
+full wiring tables, hardware gotchas, and a one-command Orange Pi Zero 3
+bootstrap script live in [`research/spi-rig/`](../spi-rig/README.md).
 
 ```text
-                LAN (SSH / HTTP API)
-                         │
-                 ┌───────▼────────┐
-                 │    OrangePi    │
-                 │ (Linux + API)  │
-                 └───┬────┬────┬──┘
-                     │    │    │
-       SPI0 (3.3V)   │    │    │  GPIO (MUX_SEL, VCC_EN, CMOS_CLR)
-      /dev/spidev0.0 │    │    │
-                     │    │    │  USB-UART (FTDI)
-                     ▼    │    ▼
-          ┌───────────────┴──┐  ┌─────────────────────┐
-          │ 3.3V SPI Bus MUX │  │ IMB760 COM1 / UART  │
-          │ (TS3A27518E or   │  │ (PEI/MRC debug log) │
-          │  SN74CB3Q3257)   │  └─────────────────────┘
-          └────┬─────────┬───┘
-               │         │
-         PCH SPI       W25Q256JVFQ (32 MiB BIOS Flash,
-         pads          socketed or breakout ribbon)
+                LAN (SSH via deno task lab:spi)
+                             │
+                ┌────────────▼────────────┐
+                │    Orange Pi Zero 3     │
+                │ (Armbian + imb760-spi)  │
+                └───┬────────┬────────┬───┘
+                    │        │        │
+        USB 2.0 HS  │   GPIO │        │ Native UART5 (/dev/ttyS1)
+        (480 Mbps)  │  (3.3V)│        │ Pin 8 PH2 TX / Pin 10 PH3 RX
+                    ▼        │        ▼
+           ┌──────────────┐  │  ┌────────────┐
+           │ CJMCU-2232HL │  │  │  MAX3232   │
+           │   (Port A)   │  │  │ RS232<>DB9 │
+           └──────┬───────┘  │  └─────┬──────┘
+                  │          ▼        │ DB9 (115200 8N1)
+    3.3V Buck ────┼──►┌────────────┐  ▼
+     (K5 NO)      └──►│ 8-ch Relay │ IMB760 Rear COM1
+                      │  (NO air-  │ (0x3F8 / ttyS0)
+                      │    gap)    │
+                      └─────┬──────┘
+                            │ Short clip leads (~5-10 cm)
+                            ▼
+                 SOIC-16 Clip on soldered
+                  W25Q256JVFQ (32 MiB)
 ```
 
-### Critical Electrical & Operational Rules (C620 PCH / Lewisburg)
-1. **Never flash while AC standby (`3.3V_SB`) is energized**:
+### Verified Electrical & Operational Rules (C620 PCH / Lewisburg)
+1. **Hard AC-OFF interlock (`deno task lab:spi`)**:
    - Intel ME/SPS runs on standby power (`S5`) and actively masters the BIOS
      SPI bus even when the host is powered OFF.
-   - Always power down AC completely via `deno task lab:power off` (wait 5 s
-     for `3.3V_SB` rails to bleed to 0 V) before switching the MUX to OrangePi.
-2. **Isolate Flash VCC to prevent back-powering the motherboard**:
-   - Feeding 3.3 V directly onto an in-circuit `W25Q256` VCC pin back-powers
-     the entire C620 `3.3V_SB` rail (>300 mA), browning out the programmer and
-     waking ME.
-   - **Clean hardware fix**: Desolder `W25Q256JVFQ` onto a small interposer /
-     socket PCB with:
-     - 1× 3.3 V quad/6-channel high-speed analog bus switch (**`TS3A27518E`**
-       or **`SN74CB3Q3257`**) switching `CS#`, `CLK`, `MOSI/IO0`, `MISO/IO1`
-       (and `IO2/WP#`, `IO3/HOLD#` if quad-read is used by PCH — **`TS3A27518E`**
-       handles all 6 signals in one chip!).
-     - Dual-supply ORing / P-FET switch for flash `VCC` (switched between
-       motherboard `3.3V_SB` in Run mode and OrangePi clean 3.3 V LDO in
-       Flash mode, with 100 nF decoupling cap right at the flash).
-     - Keep SPI traces short (<8–10 cm) and include 22–33 Ω series damping
-       resistors on `CLK`/`IO0..3` so PCH 48 MHz quad-SPI stays rock-solid.
-3. **Flashing speed (`flashrom` on OrangePi)**:
-   - Full 32 MiB write/verify at 16–20 MHz: ~35–50 s.
-   - Incremental BIOS-only write (`flashrom -p linux_spi:dev=/dev/spidev0.0,spispeed=20000 --ifd -i bios -w new.rom` — skips unchanged 4 KiB/64 KiB sectors): **~5–15 s per iteration**!
-4. **Optional extras on OrangePi GPIOs**:
-   - 1× `PC817` optocoupler across `JCMOS` (hardware CMOS clear pulse if ever needed).
-   - FTDI USB-UART wired to IMB760 `COM1` header (continuous ring-buffer logger exposed over SSH/HTTP alongside BMC `/post-codes`).
+   - `lab:spi` enforces `power_plug -> off`, `≤ 1 W` telemetry, an `8 s`
+     `3.3V_SB` discharge wait, and BMC ping-offline check before closing any
+     relay, and always reopens all relays in `finally` / shell `trap`.
+2. **Zero-desolder galvanic isolation via 8-ch Active-LOW `NO` relay board**:
+   - Removing the `JD-VCC ↔ VCC` jumper powers the 5 V relay coils from `JD-VCC`
+     while driving optocouplers cleanly from Orange Pi `3.3 V` (`Pin 1`).
+   - Six `NO` relay channels (`CLK`, `MOSI`, `MISO`, `CS#`, `VCC`, `GND`) give a
+     true physical air-gap during host boot (avoiding `74HC244` clamp-diode
+     back-powering). With short clip-to-relay leads (~5–10 cm), IMB760 cold
+     boots into Ubuntu Linux in ~57 s with the SOIC-16 clip permanently
+     attached.
+   - A **dedicated 3.3 V buck (`3.329 V`)** on `K5 NO` replaces `CJMCU-2232HL`'s
+     weak onboard LDO (which sagged to `2.57 V` under IMB760 `3.3V_SB` load).
+   - `WP#` (Pin 9) and `HOLD#` (Pin 1) stay pulled up by motherboard resistors
+     when `VCC` is applied.
+3. **Dedicated native `UART5` for `COM1` (off-USB)**:
+   - Opening `FT2232HL` Port B (`ftdi_sio`) on Armbian 6.18 `ehci-platform`
+     wedged the USB device with `-110` (`ETIMEDOUT`). Moving `MAX3232` to the
+     Orange Pi Zero 3 native `UART5` (`PH2`/`PH3` → `/dev/ttyS1` →
+     `/dev/ttyIMB760_COM1`) keeps `CJMCU-2232HL` 100% dedicated to `flashrom`
+     at 480 Mbps and captures live AMI BIOS + EFI stub output at `115200 8N1`.
+4. **Measured flashing speed (`flashrom 1.3.0`, `ft2232_spi`, `W25Q256JV_Q`)**:
+   - 10 MHz (`divisor=6`, default) full 32 MiB read: **29.7 s** (15 MHz `divisor=4`: **21.0 s**; 30 MHz `divisor=2` exceeds round-trip timing).
+   - Incremental BIOS-only write (`--ifd -i bios`, 64 KiB changed, 10 MHz): **~1m 02s** (`VERIFIED` + bit-perfect readback).
+   - Full 32 MiB write from blank `0xFF` (10 MHz): **~3m 43s**; full chip erase (`-E`, 15 MHz): **~6m 30s**.
 
 ---
 
@@ -234,13 +242,18 @@ external hardware controller sitting beside the board on the same LAN.
   /vmedia/upload`) + FAT32 `startup.nsh`/`AfuEfix64.efi` image + IPMI boot
   override + `/frame.jpg` & `/post-codes` monitoring.
 
-### Phase 4 — Serial Debug Enablement & Hardware SPI/UART Rig (OrangePi)
-- Enable `Uncore Debug Print Level` + `Console Redirection` via `lab:bios` and
-  verify full PEI/MRC/KTI serial output over IPMI SOL and/or physical `COM1`.
-- Inspect IMB760 `W25Q256JVFQ` package/footprint and build the OrangePi +
-  `TS3A27518E` SPI MUX + FTDI UART rig.
-- Expose a tiny `lab:spi` CLI (`backup`, `flash --bios-only`, `uart-tail`)
-  integrated with `lab:power` (enforcing AC-OFF before SPI MUX switch!).
+### Phase 4 — Serial Debug Enablement & Hardware SPI/UART Rig (OrangePi) — DONE
+- Enabled `Console Redirection` (`Setup:0xa1=1`), `Serial Debug Message Level`
+  (`IntelSetup:0xe5=3`), and `Training Messages` (`IntelSetup:0xe7=8`) via
+  `lab:bios`; verified live AMI BIOS + EFI stub capture over physical `COM1`
+  (`115200 8N1`).
+- Built and verified the zero-desolder **Orange Pi Zero 3 + `CJMCU-2232HL` +
+  8-ch `NO` relay board + dedicated 3.3 V buck + SOIC-16 clip + native `UART5`
+  `MAX3232`** rig (documented with bootstrap script in
+  [`research/spi-rig/`](../spi-rig/README.md)).
+- Shipped config-driven `deno task lab:spi` (`status`, `relays-off`,
+  `test-click`, `probe`, `read`, `write --bios-only`, `uart-tail`,
+  `uart-clear`) integrated with `recovery.power_plug` AC-OFF interlock.
 
 ### Phase 5 — Autonomous Stepping 0 (`0x606A0` A0 ES1) Bringup Pipeline
 - Boot Stepping 0 CPU with `Uncore Debug Print Level = Max` + OrangePi UART

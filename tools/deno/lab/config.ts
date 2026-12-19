@@ -45,6 +45,7 @@ const configuredSpiFlasherSchema = z.object({
   power_off_wait_sec: z.number().min(0).max(120).default(8),
   uart_device: z.string().min(1).nullable().optional(),
   uart_baud: z.number().int().positive().default(115200),
+  uart_log: z.string().min(1).default('/var/log/imb760-com1.log'),
 });
 
 const unconfiguredSpiFlasherSchema = z.object({
@@ -58,6 +59,7 @@ const unconfiguredSpiFlasherSchema = z.object({
   power_off_wait_sec: z.number().nullable().optional(),
   uart_device: z.string().nullable().optional(),
   uart_baud: z.number().int().nullable().optional(),
+  uart_log: z.string().nullable().optional(),
 });
 
 export const spiFlasherSchema = z.discriminatedUnion('configured', [

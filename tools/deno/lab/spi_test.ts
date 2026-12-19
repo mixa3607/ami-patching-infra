@@ -15,6 +15,7 @@ Deno.test('spiFlasherSchema accepts configured ssh-imb760-spi block with default
     assertEquals(parsed.chip, 'W25Q256JV_Q');
     assertEquals(parsed.divisor, 6);
     assertEquals(parsed.power_off_wait_sec, 8);
+    assertEquals(parsed.uart_log, '/var/log/imb760-com1.log');
     assertEquals(parsed.ssh.port, 22);
   }
 });

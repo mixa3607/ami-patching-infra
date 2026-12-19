@@ -77,4 +77,5 @@ recovery:
     power_off_wait_sec: 8   # wait after 0 W for 3.3V_SB capacitor discharge
     uart_device: /dev/ttyIMB760_COM1
     uart_baud: 115200
+    uart_log: /var/log/imb760-com1.log
     tool: deno task lab:spi

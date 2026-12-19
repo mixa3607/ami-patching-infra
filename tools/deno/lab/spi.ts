@@ -152,12 +152,16 @@ function usage(): string {
     '  probe                          Cut AC, verify 0 W + BMC offline, and probe SPI chip ID',
     '  read <out.bin>                 Cut AC, read flash image to local file, and verify SHA-256',
     '  write <in.rom>                 Validate ROM, cut AC, upload, flash+verify, and reopen relays',
+    '  uart-tail                      Show recent COM1 UART log captured on the flasher host',
+    '  uart-clear                     Truncate the COM1 UART log on the flasher host before a fresh boot',
     '',
     'Options:',
     '  --config <path>                Path to local lab-hosts YAML file',
     '  --profile <name>               Load docs/lab-hosts.local-<name>.yaml',
     '  --bios-only                    Read/write only the IFD bios region (--ifd -i bios)',
     '  --divisor <N>                  Override FT2232H SPI clock divisor (60 MHz / N)',
+    '  --lines <N>                    Number of lines for uart-tail (default: 120)',
+    '  --bytes <N>                    Tail last N bytes instead of lines for uart-tail',
     '  --power-on                     Turn AC smart plug back ON after relays reopen',
     '  --skip-power-off               Skip smart plug cutoff (only if AC is physically unplugged)',
     '  --allow-unverified-rom         Skip IFD/FIT signature validation on write (32 MiB size still enforced)',
@@ -167,7 +171,7 @@ function usage(): string {
 
 async function main(): Promise<void> {
   const args = parseArgs(Deno.args, {
-    string: ['config', 'profile', 'divisor'],
+    string: ['config', 'profile', 'divisor', 'lines', 'bytes'],
     boolean: ['bios-only', 'power-on', 'skip-power-off', 'allow-unverified-rom', 'help'],
     alias: { h: 'help' },
   });
@@ -207,6 +211,34 @@ async function main(): Promise<void> {
   if (command === 'relays-off') {
     const out = await runFlasherOrThrow(flasher, `${remoteCmd} relays-off`);
     console.log(new TextDecoder().decode(out).trimEnd());
+    return;
+  }
+
+  if (command === 'uart-tail') {
+    const logPath = shellQuote(flasher.uart_log);
+    let tailCmd: string;
+    if (args.bytes !== undefined) {
+      const n = Number(args.bytes);
+      if (!Number.isInteger(n) || n < 1) {
+        throw new Error(`Invalid --bytes value: ${args.bytes} (expected positive integer)`);
+      }
+      tailCmd = `tail -c ${n} ${logPath}`;
+    } else {
+      const n = args.lines !== undefined ? Number(args.lines) : 120;
+      if (!Number.isInteger(n) || n < 1) {
+        throw new Error(`Invalid --lines value: ${args.lines} (expected positive integer)`);
+      }
+      tailCmd = `tail -n ${n} ${logPath}`;
+    }
+    const out = await runFlasherOrThrow(flasher, tailCmd);
+    await Deno.stdout.write(out);
+    return;
+  }
+
+  if (command === 'uart-clear') {
+    const logPath = shellQuote(flasher.uart_log);
+    await runFlasherOrThrow(flasher, `: > ${logPath}`);
+    console.log(`Cleared ${flasher.ip}:${flasher.uart_log}`);
     return;
   }
 
